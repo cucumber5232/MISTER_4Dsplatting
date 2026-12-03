@@ -71,6 +71,8 @@ SCENES = [
           720, 60, 20000, 25000, between=3, takes="rig12", scenery="rig12_d", options=("init_keyframes=3",)),
     Scene("sala16_c", "la scena da mostrare: 12 camere su 220 gradi e 4 in alto, 1920x1080, set nuovo", 12, 220.0,
           1920, 1080, 60, 20000, 30000, between=3, high=4, takes="sala16"),
+    Scene("rig4_c", "4 camere su 150 gradi, 1280x720: le riprese di rig4 con il set nuovo", 4, 150.0, 1280, 720,
+          60, 20000, 25000, takes="rig4"),
 ]
 SMOKE = dict(width=160, height=90, frames=3, scenery_iterations=40, iterations=30)
 ROOTS = {"bench": "bench", "runs": "runs", "show": "consegna", "results": "risultati"}

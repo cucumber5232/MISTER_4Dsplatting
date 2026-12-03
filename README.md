@@ -457,6 +457,7 @@ Fa più scene, una dopo l'altra.
 - `rig12_k` è come `rig12_d`, con i fotogrammi chiave (`init_keyframes=3`).
 - `sala16_c` è la scena da mostrare: 12 camere sull'arco e 4 in alto,
   1920×1080.
+- `rig4_c` ha 4 camere su un arco di 150°, a 1280×720.
 
 Alla fine:
 
