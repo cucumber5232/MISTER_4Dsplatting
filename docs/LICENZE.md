@@ -13,8 +13,7 @@ terzi.
 
 Il codice è di proprietà di MISTER Smart Innovation, tutti i diritti
 riservati. Il testo è nel file [LICENSE](../LICENSE). Il repository su GitHub
-è pubblico, quindi il codice si può leggere, ma per usarlo serve
-un'autorizzazione scritta.
+è privato. Per usare il codice serve un'autorizzazione scritta.
 
 Tutto quello che sta in `src/mister4d/` è stato scritto per questo progetto:
 ingest, sincronizzazione, calibrazione, maschere, visual hull, modello
