@@ -547,8 +547,9 @@ pavimento ha dei puntini. Il soggetto dà 24,2 dB invece dei 33 delle 12
 camere, con 6 cm di errore di profondità invece di 2. Oltre i capi dell'arco
 il busto si strappa e compaiono puntini colorati nell'aria. Quattro camere
 bastano per guardare di fronte e di tre quarti, non per girare intorno alla
-persona. Nel set restano 41 000 Gaussiane a mezz'aria, quasi tutte fuori
-dall'anello delle camere, dove la regola delle tre camere non agisce.
+persona. Nel set restano 41 000 Gaussiane a mezz'aria. Probabilmente stanno
+fuori dall'anello delle camere, dove la regola delle tre camere non agisce,
+ma non è ancora stato controllato.
 
 Le immagini di controllo confermano i numeri. Dai lati e da davanti persona e
 set sono puliti. Da dietro, a 40° dalla camera più vicina, la schiena è
