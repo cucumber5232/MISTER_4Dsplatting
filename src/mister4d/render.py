@@ -9,6 +9,7 @@ PNG images (a folder), to lay the subject over other footage.
 from __future__ import annotations
 
 import json
+import weakref
 from pathlib import Path
 
 import cv2
@@ -16,7 +17,7 @@ import numpy as np
 import torch
 
 from .camera import Camera, look_at
-from .model import render_scene
+from .model import DynamicScene, render_scene
 from .rasterizer import resolve_backend
 from .run import Run
 from .trainer import pick_device
@@ -129,7 +130,8 @@ def render_orbit(run_dir: str | Path, out_path: str | Path, seconds: float = 8.0
     stood, or follows the key views of ``path``. By default the take is played
     back and forth for ``seconds``; with ``take`` it is played once, start to
     end (``speed`` 0.5 = half speed). The output is an ``.mp4``, a ProRes
-    ``.mov``, or a folder of PNG images; the last two can be ``transparent``.
+    ``.mov``, or a folder of PNG images; the last two can be ``transparent``
+    (for a whole scene: without the empty set).
     With cameras on an arc the orbit goes ``margin`` degrees beyond its ends
     (negative: it stays that much inside, where the scene is seen best).
     """
@@ -167,6 +169,18 @@ def render_orbit(run_dir: str | Path, out_path: str | Path, seconds: float = 8.0
     orbit = None if (fixed_camera or keys) else orbit_path(cams, center, total, margin)
     bg = torch.tensor(background, dtype=torch.float32, device=dev)
 
+    # On a transparent background only what moves is drawn, its shadow included: the empty set
+    # under a whole scene stays out, as it would in a clip of the subject alone.
+    alone = weakref.WeakKeyDictionary()
+
+    def drawn(frame):
+        scene = run.scene_at(frame)
+        if not transparent or not scene.num_scenery:
+            return scene
+        if scene not in alone:
+            alone[scene] = DynamicScene(scene.params, scene.sh_degree, scene.static).to(scene.device)
+        return alone[scene]
+
     out_path = Path(out_path)
     if out_path.suffix == "":
         writer = ImageSequenceWriter(out_path)
@@ -194,7 +208,7 @@ def render_orbit(run_dir: str | Path, out_path: str | Path, seconds: float = 8.0
             else:
                 frame = ping_pong(int(round(i * rate)), num_frames)
             # Whole frames: the instants the scene was trained on.
-            rgb, alpha, *_ = render_scene(run.scene_at(frame), frame, viewmat, K_t, out_w, out_h,
+            rgb, alpha, *_ = render_scene(drawn(frame), frame, viewmat, K_t, out_w, out_h,
                                           backend=backend, antialiased=antialiased)
             if transparent:  # colour not multiplied by alpha, as editing software expects
                 img = torch.cat([rgb[0] / alpha[0].clamp(min=1e-4), alpha[0]], dim=-1).clamp(0, 1)

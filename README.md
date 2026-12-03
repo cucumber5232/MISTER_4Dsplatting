@@ -366,7 +366,10 @@ mister4d train data/take01 --out runs/take01_intera --full-scene --holdout cam02
 Il passo `masks` si salta. Se il set vuoto non è stato registrato viene
 stimato dalla ripresa, e quello che resta fermo per tutta la ripresa finisce
 nel set. Con poche camere il set viene bene solo dai punti di vista vicini a
-quelli ripresi. Per provarlo senza camere:
+quelli ripresi. In MISTER 4D Studio è la casella «Ricostruisci la scena
+intera» nel passo Preparazione. Il video su sfondo trasparente
+(`render --transparent`) contiene anche in questo caso solo quello che si
+muove, ombra compresa. Per provarlo senza camere:
 
 ```bash
 mister4d demo --out sessions/demo_intera --subject human --full-scene --run
@@ -638,7 +641,5 @@ Le lettere sono le fasi della guida operativa.
   di prova con 4 camere.
 - F–G. Con otto o più camere, possibilmente dodici: scena intera, una camera
   di verifica dedicata, `sh_degree` maggiore di zero.
-- La scelta «scena intera» in MISTER 4D Studio, che oggi si fa solo da
-  terminale.
 - Il lettore Unity aperto in Unity e provato su Quest 3, con una scena
   alleggerita (`lighten`, oppure i fotogrammi chiave con `init_keyframes`).

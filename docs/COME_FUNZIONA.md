@@ -103,8 +103,8 @@ Di norma il programma ritaglia la persona e lascia fuori tutto il resto. Si
 può chiedere invece di ricostruire la scena intera. In quel caso il programma
 ricostruisce prima il set vuoto, che non si muove, e poi ci mette sopra
 quello che si muove. Se il set vuoto non è stato ripreso lo ricava dalla
-ripresa stessa, guardando che cosa resta fermo. Per ora questa scelta si fa
-solo da terminale.
+ripresa stessa, guardando che cosa resta fermo. In MISTER 4D Studio la
+scelta è una casella nel passo Preparazione.
 
 ## Quanto pesa la scena
 

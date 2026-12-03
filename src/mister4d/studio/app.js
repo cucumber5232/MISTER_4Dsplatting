@@ -456,7 +456,9 @@
         if (!dirty.has(name)) radio.checked = radio.value === String(options[name]);
       }
     }
-    // What belongs to an output that was not asked for stays off.
+    // What belongs to an output that was not asked for stays off; masks do not count in a whole scene.
+    $('#opt-mask_threshold').disabled = locked || Boolean(options.full_scene);
+    $('[data-option="keep_shadows"]').disabled = locked || Boolean(options.full_scene);
     $('#opt-subject_view').disabled = locked || !options.extra_subject;
     $('#opt-headset_budget').disabled = locked || !options.extra_headset;
   }
@@ -677,6 +679,12 @@
       const block = resultBlock('', 'Immagini pronte',
         `${count(summary.frames, 'fotogramma', 'fotogrammi')} da ${count(summary.cameras.length, 'camera', 'camere')}, `
         + `a ${summary.size[0]} × ${summary.size[1]} pixel.`);
+      if (!summary.preview) {  // the whole scene: nothing was cut out, there is nothing to check here
+        block.append(el('p', { class: 'hint', text: summary.full_scene
+          ? 'Scena intera: il soggetto non viene ritagliato, quindi non ci sono maschere da controllare.'
+          : 'Anteprima delle maschere non trovata: ripeti il passo.' }), next('preparazione'));
+        return block;
+      }
       block.append(el('figure', {},
         el('img', { src: summary.preview, alt: 'Anteprima delle maschere: il soggetto ritagliato dallo sfondo, camera per camera' }),
         el('figcaption', { text: 'Controlla prima di proseguire. Ogni riga è una camera: il soggetto deve restare '

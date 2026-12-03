@@ -41,7 +41,7 @@ DEFAULT_OPTIONS = {
     "sync": "none", "skip_frames": 0,
     "square_cm": 12.0, "marker_cm": 9.0, "squares_x": 5, "squares_y": 7,
     "dictionary": "DICT_4X4_50", "floor_frame": None,
-    "downscale": 1, "mask_threshold": 24, "keep_shadows": False,
+    "downscale": 1, "full_scene": False, "mask_threshold": 24, "keep_shadows": False,
     "holdout": "", "learn_time_offsets": False, "learn_camera_colors": False, "weight": 1,
     "iterations": None, "devices": "",
     "extra_subject": False, "subject_view": "", "extra_headset": False, "headset_budget": 80000,
@@ -252,7 +252,8 @@ class Studio:
     OPTION_STEP = {"sync": "video", "skip_frames": "video",
                    "square_cm": "calibrazione", "marker_cm": "calibrazione", "squares_x": "calibrazione",
                    "squares_y": "calibrazione", "dictionary": "calibrazione", "floor_frame": "calibrazione",
-                   "downscale": "preparazione", "mask_threshold": "preparazione", "keep_shadows": "preparazione",
+                   "downscale": "preparazione", "full_scene": "preparazione", "mask_threshold": "preparazione",
+                   "keep_shadows": "preparazione",
                    "holdout": "ricostruzione", "learn_time_offsets": "ricostruzione",
                    "learn_camera_colors": "ricostruzione", "weight": "ricostruzione",
                    "iterations": "ricostruzione", "devices": "ricostruzione",
@@ -379,12 +380,12 @@ class Studio:
             masks = ["masks", str(data), "--threshold", str(float(o["mask_threshold"]))]
             if o.get("keep_shadows"):
                 masks.append("--keep-shadows")
-            return [
-                ("Correggo la distorsione delle ottiche e preparo le immagini",
-                 cli + ["prepare", str(work / "ripresa"), "--calibration", str(work / "calibrazione.json"),
-                        "--empty", str(work / "vuoto"), "--out", str(data), "--downscale", str(o["downscale"])]),
-                ("Separo il soggetto dallo sfondo", cli + masks),
-            ]
+            prepare = [("Correggo la distorsione delle ottiche e preparo le immagini",
+                        cli + ["prepare", str(work / "ripresa"), "--calibration", str(work / "calibrazione.json"),
+                               "--empty", str(work / "vuoto"), "--out", str(data), "--downscale", str(o["downscale"])])]
+            if o.get("full_scene"):  # nothing is cut out: the set is reconstructed too
+                return prepare
+            return prepare + [("Separo il soggetto dallo sfondo", cli + masks)]
         if step == "ricostruzione":
             init = ["init", str(data)]
             train = ["train", str(data), "--out", str(run)]
@@ -396,6 +397,12 @@ class Studio:
                 overrides.append("learn_time_offsets=true")
             if o.get("learn_camera_colors"):
                 overrides.append("learn_camera_colors=true")
+            if o.get("full_scene"):  # the empty set first, then what moves on top of it
+                init.append("--full-scene")
+                train.append("--full-scene")
+                if self.reduced:
+                    init += ["--scenery-points", "30000"]
+                    overrides.append("scenery_iterations=800")
             iterations, devices = o.get("iterations"), o.get("devices")
             # Weight of the scene: with 2 or 3 a Gaussian lives that many frames and moves with the
             # subject, instead of being replaced at every frame; the scene has that many times fewer.
@@ -429,8 +436,11 @@ class Studio:
             scale = ["--scale", "2"] if self.reduced else []  # the reduced images are small
             seconds = trained.get("frames", 0) / max(trained.get("fps", 30.0), 1e-6)
             length = ["--take"] if seconds > 8 else ["--seconds", "8"]  # a long take is shown once, whole
+            # With the set in the scene the orbit stays inside the arc of the cameras: beyond it the
+            # set was never filmed.
+            inside = ["--margin", "-5"] if o.get("full_scene") else []
             cmds.append(("Creo il video dimostrativo",
-                         cli + ["render", str(run), "--out", str(self.result / "orbita.mp4")] + length + scale))
+                         cli + ["render", str(run), "--out", str(self.result / "orbita.mp4")] + length + scale + inside))
             if self.long_take:  # a folder that loads the take piece by piece
                 cmds.append(("Creo il player", cli + ["export", str(run), "--format", "web",
                                                      "--out", str(self.result / "player")]))
@@ -570,9 +580,12 @@ class Studio:
                 calib = _read_json(self.data / "calibration.json")
                 first = next(iter(calib["cameras"].values()))
                 preview = self.data / "masks_preview.jpg"
-                return {"frames": len(meta["frame_ids"]), "cameras": meta["cameras"],
-                        "size": [first["width"], first["height"]],
-                        "preview": f"/project/dati/masks_preview.jpg?v={int(preview.stat().st_mtime)}"}
+                out = {"frames": len(meta["frame_ids"]), "cameras": meta["cameras"],
+                       "size": [first["width"], first["height"]], "preview": None,
+                       "full_scene": bool(self.options.get("full_scene"))}
+                if preview.exists() and not out["full_scene"]:
+                    out["preview"] = f"/project/dati/masks_preview.jpg?v={int(preview.stat().st_mtime)}"
+                return out
             if step == "ricostruzione":
                 return _read_json(self.result / "run" / "train_summary.json")
             if step == "risultato":

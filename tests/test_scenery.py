@@ -278,6 +278,13 @@ def test_a_take_is_reconstructed_whole_without_masks(tiny_dataset, tmp_path):
     assert float(alpha.mean()) > 0.9
     assert float((rgb - gt).abs().mean()) < float((empty - gt).abs().mean())
 
+    # On a transparent background only what moves is drawn: the set stays out of a clip of the subject.
+    from mister4d.render import render_orbit
+
+    clip = render_orbit(run, tmp_path / "alone", seconds=0.04, fps=25, transparent=True, device="cpu", log=quiet)
+    rgba = cv2.imread(str(sorted(clip.glob("*.png"))[0]), cv2.IMREAD_UNCHANGED)
+    assert rgba.shape[2] == 4 and 0.01 < (rgba[..., 3] > 127).mean() < 0.6
+
     # Starting again keeps the scenery; the measures are on whole images.
     assert cli.main(["train", str(data), "--out", str(run), "--full-scene", *options]) == 0
     measures = evaluate_run(run, log=quiet)

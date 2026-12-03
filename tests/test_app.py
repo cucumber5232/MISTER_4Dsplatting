@@ -353,3 +353,24 @@ def test_numbers_that_could_not_be_measured_reach_the_page_as_null(server, studi
     assert status == 200 and b"NaN" not in body  # a browser refuses NaN in JSON
     quality = json.loads(body)["steps"][-1]["summary"]["quality"]
     assert quality == {"cameras": ["cam02"], "psnr": 20.0, "iou": None}
+
+
+def test_the_whole_scene_skips_the_masks_and_trains_the_set_too(studio, tmp_path):
+    studio.set_videos(make_clips(tmp_path / "riprese"))
+    studio.set_options({"full_scene": True, "keep_shadows": True, "holdout": "cam02", "extra_subject": True})
+    (prepare,) = cli_args(studio, "preparazione")  # nothing is cut out
+    assert prepare[0] == "prepare" and "--empty" in prepare
+    init, train = cli_args(studio, "ricostruzione")
+    assert "--full-scene" in init and "--full-scene" in train and init[-3:] == ["--exclude", "cam02", "--full-scene"]
+    orbit, *_, subject = cli_args(studio, "risultato")
+    assert orbit[orbit.index("--margin") + 1] == "-5"  # the video stays where the set was filmed
+    assert "--transparent" in subject
+
+    studio.system = {"checked": True, "ffmpeg": True, "gpus": [], "error": ""}  # without a GPU: a small set
+    init, train = cli_args(studio, "ricostruzione")
+    assert init[init.index("--scenery-points") + 1] == "30000"
+    assert "scenery_iterations=800" in train[train.index("--set") + 1:]
+
+    studio.set_options({"full_scene": False})
+    assert [c[0] for c in cli_args(studio, "preparazione")] == ["prepare", "masks"]
+    assert "--margin" not in cli_args(studio, "risultato")[0]
