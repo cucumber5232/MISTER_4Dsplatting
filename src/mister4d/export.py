@@ -330,12 +330,24 @@ def export_engine(run_dir: str | Path, out_dir: str | Path, frame_step: int = 1,
 
 @torch.no_grad()
 def export_ply(run_dir: str | Path, out_dir: str | Path, frame_step: int = 1,
-               min_opacity: float = 0.02, log=print) -> Path:
-    """One standard 3DGS .ply per frame (x y z, normals, f_dc, f_rest, opacity, scale, rot)."""
+               min_opacity: float = 0.02, log=print, frames: list[int] | None = None) -> Path:
+    """One standard 3DGS .ply per frame (x y z, normals, f_dc, f_rest, opacity, scale, rot).
+
+    Each file is the scene as it is at that frame, set included: the Gaussians alive then, where
+    they are then, with the fade of their life in the opacity. ``frames`` picks some frames
+    (numbered from 0) instead of one every ``frame_step``.
+    """
     run = Run(run_dir)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    frames = [run.static_frame] if run.static_frame is not None else range(0, run.num_frames, max(frame_step, 1))
+    if run.static_frame is not None:
+        frames = [run.static_frame]
+    elif frames:
+        wrong = [f for f in frames if not 0 <= f < run.num_frames]
+        if wrong:
+            raise ValueError(f"frames {wrong} are not in the take (0 to {run.num_frames - 1})")
+    else:
+        frames = range(0, run.num_frames, max(frame_step, 1))
     for f in frames:
         b = _alive(run.scene_at(f), f, min_opacity)
         n = len(b["means"])

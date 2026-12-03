@@ -323,7 +323,8 @@ Note:
 - La camera indicata con `--holdout` e `--exclude` resta fuori dal training e
   serve a misurare la qualità. Per il risultato finale si rilancia senza.
 - `export --format web` scrive una cartella per le riprese lunghe, che si apre
-  con doppio clic su `index.html`. `--format ply` scrive un `.ply` per frame.
+  con doppio clic su `index.html`. `--format ply` scrive un `.ply` per frame,
+  `--format ply --frames 30` solo quello del frame 30.
 - Ogni comando ha `--help`. Le opzioni di training sono in
   `configs/default.yaml` e si cambiano con `--set chiave=valore`.
 

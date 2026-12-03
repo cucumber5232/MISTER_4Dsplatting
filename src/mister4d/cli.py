@@ -133,7 +133,12 @@ def cmd_render(args):
 def cmd_export(args):
     from .export import export_engine, export_html, export_ply, export_web
 
-    writer = {"html": export_html, "web": export_web, "engine": export_engine, "ply": export_ply}[args.format]
+    if args.frames and args.format != "ply":
+        raise SystemExit("--frames is for --format ply")
+    if args.format == "ply":
+        export_ply(args.run, args.out, frame_step=args.frame_step, frames=args.frames)
+        return
+    writer = {"html": export_html, "web": export_web, "engine": export_engine}[args.format]
     writer(args.run, args.out, frame_step=args.frame_step)
 
 
@@ -296,6 +301,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "engine = folder for a game engine (see unity/Mister4D); "
                         "ply = one 3DGS .ply per frame")
     p.add_argument("--frame-step", type=int, default=1)
+    p.add_argument("--frames", type=int, nargs="+", default=None,
+                   help="with --format ply: only these frames, numbered from 0 (e.g. --frames 30)")
     p.set_defaults(func=cmd_export)
 
     p = sub.add_parser("view", help="serve a web export on a local port")

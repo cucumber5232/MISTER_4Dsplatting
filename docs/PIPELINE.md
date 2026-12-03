@@ -395,7 +395,11 @@ di Gaussiane visibili per istante, quelle da memorizzare sono K volte meno.
   con soli numeri, testi ed elenchi di numeri. La legge il componente per
   Unity in `unity/`; il formato è descritto in `unity/README.md`.
 - `export --format ply`: un `.ply` 3DGS standard per frame, per altri
-  strumenti. È il formato pesante (non compresso).
+  strumenti. È il formato pesante (non compresso). Con `--frames` solo i
+  frame indicati, numerati da 0 (`--frames 30`). Ogni file è la scena com'è
+  in quel frame, set compreso: le Gaussiane vive in quel momento, nella
+  posizione di quel momento, con la dissolvenza della loro vita già
+  nell'opacità. Le coordinate sono in metri, con l'asse z verso l'alto.
 - `lighten`: copia più leggera di una ripresa già ricostruita, con al massimo
   `--budget` Gaussiane visibili insieme, per dispositivi che ne disegnano
   poche (visori autonomi). Misura quanto ogni Gaussiana contribuisce alle

@@ -136,6 +136,10 @@ def test_evaluate_render_and_export(tiny_dataset, tmp_path):
     assert len(files) == 3
     header = files[0].read_bytes()[:500].decode("ascii", errors="ignore")
     assert "element vertex" in header and "property float rot_3" in header
+    one = export_ply(run, tmp_path / "one", frames=[3], log=quiet)  # a single frame, as a splat of its own
+    assert [f.name for f in one.glob("*.ply")] == ["frame_000003.ply"]
+    with pytest.raises(ValueError, match="not in the take"):
+        export_ply(run, tmp_path / "none", frames=[99], log=quiet)
 
 
 @pytest.mark.slow
