@@ -77,7 +77,6 @@ Ancora da verificare:
 
 - tutto su riprese vere: sincronizzazione, calibrazione con il pannello,
   maschere, colori di camere diverse;
-- la scena intera con 4 camere dopo le ultime correzioni (scena `rig4_c`);
 - riprese lunghe a spezzoni, scene leggere e versione per visore su GPU;
 - il lettore per Unity, mai aperto in Unity né provato su un visore.
 
@@ -504,6 +503,7 @@ misurato nel riquadro della persona.
 | `rig12_d`, riprese di `rig12` | 30,5 / 33,1 dB | – | tra le camere solo ciò su cui tre concordano |
 | `rig12_k`, come `rig12_d` | 30,4 / 32,3 dB | – | fotogrammi chiave: 106 000 Gaussiane invece di 278 000 |
 | `sala16_c`, riprese di `sala16` | 33,0 / 34,9 dB | 42,1 / 37,7 dB | come `sala16_b`, set più pulito: 63 Gaussiane a mezz'aria invece di 329 |
+| `rig4_c`, riprese di `rig4` | 23,9 / 24,2 dB | 43,3 / 40,0 dB | 4 camere con il set nuovo: errore di profondità 6 cm invece di 54 |
 
 Le medie di `sala16` nascondono due situazioni molto diverse. Dalle due
 camere di verifica che stanno tra le camere di training, ai lati, la scena dà
@@ -540,8 +540,15 @@ risultato dalle camere di verifica, tra 22,2 e 22,4 dB sul soggetto. Cambia
 il numero di Gaussiane della ripresa: 88 000 con `lambda_opacity_entropy`,
 248 000 con le impostazioni normali, 573 000 senza decadimento.
 
-Con 4 camere il soggetto visto da un punto nuovo non ha mai retto, ma non è
-ancora stato provato con le correzioni del set (`rig4_c`).
+Con 4 camere su 150° (`rig4_c`), dalle camere di verifica dentro l'arco la
+persona è intera e solida, senza velo, ma il logo e le righe della maglia
+sono sfocati e un po' doppi, c'è un leggero alone intorno alla sagoma e il
+pavimento ha dei puntini. Il soggetto dà 24,2 dB invece dei 33 delle 12
+camere, con 6 cm di errore di profondità invece di 2. Oltre i capi dell'arco
+il busto si strappa e compaiono puntini colorati nell'aria. Quattro camere
+bastano per guardare di fronte e di tre quarti, non per girare intorno alla
+persona. Nel set restano 41 000 Gaussiane a mezz'aria, quasi tutte fuori
+dall'anello delle camere, dove la regola delle tre camere non agisce.
 
 Le immagini di controllo confermano i numeri. Dai lati e da davanti persona e
 set sono puliti. Da dietro, a 40° dalla camera più vicina, la schiena è
@@ -637,8 +644,8 @@ Le lettere sono le fasi della guida operativa.
 - C–D. Prima ripresa vera con due camere: pannello, set vuoto, oggetto fermo.
   Controllare `ingest`, sincronizzazione ed errore di calibrazione.
 - E. Una breve azione con quattro camere, per tarare soglie delle maschere,
-  densificazione e numero di passi. Prima conviene vedere `rig4_c`, la scena
-  di prova con 4 camere.
+  densificazione e numero di passi. La scena di prova `rig4_c` dice che con
+  4 camere su 150° il risultato regge solo di fronte e di tre quarti.
 - F–G. Con otto o più camere, possibilmente dodici: scena intera, una camera
   di verifica dedicata, `sh_degree` maggiore di zero.
 - Il lettore Unity aperto in Unity e provato su Quest 3, con una scena
