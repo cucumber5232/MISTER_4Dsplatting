@@ -500,6 +500,7 @@ misurato nel riquadro della persona.
 | `sala16_b`, riprese di `sala16` | 33,1 / 34,9 dB | – | contorno del set, niente velo |
 | `rig12_d`, riprese di `rig12` | 30,5 / 33,1 dB | – | tra le camere solo ciò su cui tre concordano |
 | `rig12_k`, come `rig12_d` | 30,4 / 32,3 dB | – | fotogrammi chiave: 106 000 Gaussiane invece di 278 000 |
+| `sala16_c`, riprese di `sala16` | 33,0 / 34,9 dB | 42,1 / 37,7 dB | come `sala16_b`, set più pulito: 63 Gaussiane a mezz'aria invece di 329 |
 
 Le medie di `sala16` nascondono due situazioni molto diverse. Dalle due
 camere di verifica che stanno tra le camere di training, ai lati, la scena dà
