@@ -61,7 +61,8 @@ Verificato sulla workstation:
   2,2 cm di errore di profondità. Le misure sono in
   [Misure sulla workstation](#misure-sulla-workstation);
 - player e video ricavati dalla scena, con `Scena di prova su GPU.bat` che
-  fa tutto da solo, dall'installazione al player.
+  fa tutto da solo, dall'installazione al player;
+- MISTER 4D Studio, avviato con `MISTER 4D Studio.bat`.
 
 Verificato con i test automatici e con la demo, su CPU:
 
@@ -76,8 +77,6 @@ Ancora da verificare:
 
 - tutto su riprese vere: sincronizzazione, calibrazione con il pannello,
   maschere, colori di camere diverse;
-- MISTER 4D Studio su Windows, in particolare la finestra «Sfoglia…». Studio
-  è stato provato in un browser su Linux;
 - la scena intera con 4 camere dopo le ultime correzioni (scena `rig4_c`);
 - riprese lunghe a spezzoni, scene leggere e versione per visore su GPU;
 - il lettore per Unity, mai aperto in Unity né provato su un visore.
