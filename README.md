@@ -492,6 +492,8 @@ misurato nel riquadro della persona.
 | `sala16`, 16 camere, 1080p | 25,2 / 26,0 dB | 41,5 / 36,6 dB | set pieno, velo davanti |
 | `rig12_c`, riprese di `rig12` | 30,4 / 33,3 dB | – | contorno del set, niente velo |
 | `sala16_b`, riprese di `sala16` | 33,1 / 34,9 dB | – | contorno del set, niente velo |
+| `rig12_d`, riprese di `rig12` | 30,5 / 33,1 dB | – | tra le camere solo ciò su cui tre concordano |
+| `rig12_k`, come `rig12_d` | 30,4 / 32,3 dB | – | fotogrammi chiave: 106 000 Gaussiane invece di 278 000 |
 
 Le medie di `sala16` nascondono due situazioni molto diverse. Dalle due
 camere di verifica che stanno tra le camere di training, ai lati, la scena dà

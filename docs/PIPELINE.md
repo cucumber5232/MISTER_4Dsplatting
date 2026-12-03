@@ -597,8 +597,12 @@ per la velocità: almeno metà dell'intervallo tra fotogrammi chiave e al più
 `init_longest_life` secondi (0,25). Prova su CPU (persona di prova, 4 camere,
 240×135, 15 frame, 600 passi, K = 3): dalle camere di verifica 28,4 dB in
 tutti e due i casi, 21,5 dB sul soggetto, sfarfallio 9,4 invece di 9,7, con
-10 191 Gaussiane invece di 34 016. Per ora è spento di default: la scena
-`rig12_k` della scena di prova lo misura su GPU.
+10 191 Gaussiane invece di 34 016. Su GPU (`rig12_k`: 12 camere, 1280×720,
+60 frame, 25 000 passi) la ripresa ha 106 498 Gaussiane invece di 277 775 e
+il training dura 22 minuti invece di 45, ma dalle camere di verifica il
+soggetto scende da 33,1 a 32,3 dB e l'errore di profondità sale da 2,0 a
+2,7 cm. Resta spento di default. Serve quando conta il peso della scena, per
+esempio per un visore.
 
 Ancora da prendere, in ordine:
 
