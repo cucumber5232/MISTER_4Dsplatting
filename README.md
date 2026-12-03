@@ -1,7 +1,8 @@
 # MISTER 4D Splatting
 
-Ricostruisce una persona in 4D (Gaussian Splatting dinamico) dalle riprese di
-tre o più camere fisse, per rivederla da altri punti di vista.
+Ricostruisce in 4D (Gaussian Splatting dinamico) una persona, e se serve
+anche il set intorno a lei, dalle riprese di tre o più camere fisse, per
+rivederla da altri punti di vista.
 
 Segue la *Guida operativa set 4DGS* di MISTER Smart Innovation e copre la
 parte software, dai file video al player.
@@ -43,37 +44,43 @@ SMPL. L'elenco completo è in [docs/LICENZE.md](docs/LICENZE.md).
 
 ## Stato
 
-Lo sviluppo è avvenuto su una macchina Linux senza GPU e senza riprese vere.
-Le verifiche sono state fatte su dati sintetici, con i test automatici e con
-la demo.
+Il programma è stato scritto su Linux e provato sulla workstation di MISTER:
+Windows, due NVIDIA RTX 6000 Ada da 48 GB, Python 3.10, PyTorch 2.4.1 con
+CUDA 12.4, gsplat 1.5.3. Le prove sono fatte con una persona sintetica, su un
+set virtuale, ripresa da camere virtuali. Riprese vere non ce ne sono ancora.
 
-Verificato:
+Verificato sulla workstation:
+
+- installazione e `mister4d doctor` senza errori. Il rasterizzatore di gsplat
+  dà le stesse immagini di quello di riferimento su CPU;
+- training su due GPU: a 1280×720 circa 24 passi al secondo, a 1920×1080 con
+  16 camere circa 9. La scena da mostrare (16 camere, 1920×1080, 60 frame)
+  richiede circa un'ora e quaranta;
+- scena intera, persona e set, a piena risoluzione: con 16 camere, da camere
+  mai usate nel training, 33,1 dB sull'immagine e 34,9 dB sulla persona, con
+  2,2 cm di errore di profondità. Le misure sono in
+  [Misure sulla workstation](#misure-sulla-workstation);
+- player e video ricavati dalla scena, con `Scena di prova su GPU.bat` che
+  fa tutto da solo, dall'installazione al player.
+
+Verificato con i test automatici e con la demo, su CPU:
 
 - sincronizzazione: gli scarti di avvio tra le camere vengono ritrovati
   esattamente, da audio e da flash. Un frame perso viene segnalato;
 - calibrazione: errore di riproiezione 0,12 px, camere entro 5 mm e focali
   entro lo 0,2% dai valori veri;
-- ricostruzione: i numeri sono in [Risultato della demo](#risultato-della-demo);
 - scarti di tempo sotto il frame: con due camere sfasate di +0,40 e −0,30
   frame il training stima +0,18 e −0,31.
 
-Da verificare sulla workstation:
+Ancora da verificare:
 
-- installazione e avvio su Windows (`install.bat`, `MISTER 4D Studio.bat`, la
-  finestra «Sfoglia…»). Studio è stato provato in un browser su Linux;
-- gsplat su GPU e training su due GPU. Il primo comando da lanciare è
-  `mister4d doctor`;
-- riprese lunghe, scene leggere e versione per visore su una ripresa vera;
-- decadimento dell'opacità e compensazione dei colori su riprese vere;
-- la ricostruzione della scena intera (`--full-scene`): i test automatici
-  passano e una prova a 240×135 su CPU funziona da capo a fondo, ma non è mai
-  stata addestrata su GPU a piena risoluzione;
-- le correzioni contro le Gaussiane ad ago e contro la nebbia (vedi
-  [docs/PIPELINE.md](docs/PIPELINE.md), «Qualità»): provate solo su CPU a
-  bassa risoluzione, vanno misurate su GPU con la persona di prova;
-- il lettore per Unity, mai aperto in Unity né provato su un visore;
-- qualità e tempi su riprese reali. I valori di default sono un punto di
-  partenza.
+- tutto su riprese vere: sincronizzazione, calibrazione con il pannello,
+  maschere, colori di camere diverse;
+- MISTER 4D Studio su Windows, in particolare la finestra «Sfoglia…». Studio
+  è stato provato in un browser su Linux;
+- la scena intera con 4 camere dopo le ultime correzioni (scena `rig4_c`);
+- riprese lunghe a spezzoni, scene leggere e versione per visore su GPU;
+- il lettore per Unity, mai aperto in Unity né provato su un visore.
 
 ## Installazione
 
@@ -476,10 +483,10 @@ python scripts/scena_di_prova.py --only sala16_c
 
 ### Misure sulla workstation
 
-Due RTX 6000 Ada. A 1280×720 il training fa circa 24 passi al secondo: 14
-minuti per i 20 000 passi del set e 18 per i 25 000 della ripresa. A
-1920×1080, con 16 camere, 30 000 passi per il set e 40 000 per la ripresa
-durano quasi tre ore.
+Due RTX 6000 Ada. A 1280×720, con 12 camere, il training fa circa 24 passi
+al secondo: 14-19 minuti per i 20 000 passi del set e 18-25 per i 25 000 della
+ripresa. A 1920×1080, con 16 camere, 20 000 passi per il set durano 38 minuti
+e 30 000 per la ripresa circa un'ora.
 
 «Verifica» sono camere mai usate nel training. Il PSNR del soggetto è
 misurato nel riquadro della persona.
@@ -520,8 +527,9 @@ Che cosa è stato corretto dopo ogni prova:
    il soggetto resta solo quello su cui almeno tre camere concordano. La
    descrizione è in
    [PIPELINE.md](docs/PIPELINE.md#scena-intera-il-set-e-la-ripresa).
-   La prossima prova misura anche il set da solo contro lo studio vero
-   (`make_benchmark.py set`), per vedere se il velo è sparito.
+   Misurato contro lo studio vero (`make_benchmark.py set`), in `rig12_d`
+   restano 56 Gaussiane a mezz'aria su 516 000, e dalle camere di verifica
+   il 2,9% dell'immagine è disegnato davanti al punto dove sta il set.
 
 Le quattro varianti sul decadimento dell'opacità provate nella seconda prova
 (`rig12_b`, `rig12_logit`, `rig12_fermo`, `rig12_solido`) danno lo stesso
@@ -529,7 +537,13 @@ risultato dalle camere di verifica, tra 22,2 e 22,4 dB sul soggetto. Cambia
 il numero di Gaussiane della ripresa: 88 000 con `lambda_opacity_entropy`,
 248 000 con le impostazioni normali, 573 000 senza decadimento.
 
-Con 4 camere il soggetto visto da un punto nuovo non regge in nessuna prova.
+Con 4 camere il soggetto visto da un punto nuovo non ha mai retto, ma non è
+ancora stato provato con le correzioni del set (`rig4_c`).
+
+Le immagini di controllo confermano i numeri. Dai lati e da davanti persona e
+set sono puliti. Da dietro, a 40° dalla camera più vicina, la schiena è
+impastata e sul set dietro la persona compaiono puntini e strisce chiare.
+Lì nessuna camera guardava.
 
 ## Training sulle GPU
 
@@ -557,10 +571,14 @@ insieme. I dettagli sono in [docs/PIPELINE.md](docs/PIPELINE.md).
 
 ## Limiti
 
-- Con 3–4 camere la ricostruzione regge dai punti di vista vicini a quelli
-  ripresi. Il retro e le zone mai viste non vengono inventati, e `render`
-  percorre solo l'arco coperto dalle camere. Tra una camera e l'altra il
-  soggetto appare più largo del vero. `calibrate` e `train` dicono di quanto.
+- La scena regge solo dalla parte dove ci sono le camere. Con 12-16 camere
+  su un arco di 220° la persona vista tra una camera e l'altra è quasi
+  identica al vero. Da dietro, dove nessuna camera guardava, è impastata, e
+  il set ha buchi. `render` percorre solo l'arco coperto dalle camere e il
+  player non lascia uscirne, se non togliendo il limite.
+- Con 3–4 camere la ricostruzione regge solo dai punti di vista vicini a
+  quelli ripresi. Tra una camera e l'altra il soggetto appare più largo del
+  vero. `calibrate` e `train` dicono di quanto.
 - `ingest` allinea le camere al frame più vicino. Lo scarto che resta si può
   far stimare al training (`--set learn_time_offsets=true`), ma con gesti
   rapidi è meglio la sincronizzazione hardware.
@@ -612,18 +630,15 @@ pytest
 
 Le lettere sono le fasi della guida operativa.
 
-- B. Provare gsplat sulla workstation (`doctor`, `demo --run` a piena
-  risoluzione) e misurare tempi e memoria con una e due GPU.
+- B. Fatto: programma installato e misurato sulla workstation con due GPU.
 - C–D. Prima ripresa vera con due camere: pannello, set vuoto, oggetto fermo.
   Controllare `ingest`, sincronizzazione ed errore di calibrazione.
 - E. Una breve azione con quattro camere, per tarare soglie delle maschere,
-  densificazione e numero di passi.
-- F–G. Con otto o più camere: `sh_degree` maggiore di zero, una camera di
-  verifica dedicata, durate più lunghe per le parti ferme. Su GPU vanno
-  provate anche due idee rimaste fuori, descritte in
-  [docs/PIPELINE.md](docs/PIPELINE.md).
-- H. Colore dipendente dalla vista nel player e prova del lettore Unity su
-  Quest 3.
-
-Il registratore con controllo delle camere resta fuori da questo progetto,
-che parte dai file.
+  densificazione e numero di passi. Prima conviene vedere `rig4_c`, la scena
+  di prova con 4 camere.
+- F–G. Con otto o più camere, possibilmente dodici: scena intera, una camera
+  di verifica dedicata, `sh_degree` maggiore di zero.
+- La scelta «scena intera» in MISTER 4D Studio, che oggi si fa solo da
+  terminale.
+- Il lettore Unity aperto in Unity e provato su Quest 3, con una scena
+  alleggerita (`lighten`, oppure i fotogrammi chiave con `init_keyframes`).
