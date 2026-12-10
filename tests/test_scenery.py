@@ -99,6 +99,9 @@ def test_the_set_is_trained_without_decay_and_shared_by_takes_that_differ_in_the
     assert scenery_config(other, cameras) == own  # the same set: it is trained once
     assert scenery_config(dataclasses.replace(plain, scenery_opacity_decay=0.002), cameras).opacity_decay == 0.002
     assert scenery_config(dataclasses.replace(plain, lambda_needle=0.0), cameras) != own  # this shapes the set too
+    # Cameras that see other colours are told apart on the set, which every camera sees and is still.
+    assert not own.learn_camera_colors
+    assert scenery_config(dataclasses.replace(plain, learn_camera_colors=True), cameras).learn_camera_colors
 
 
 def test_the_test_rig_can_have_cameras_that_look_down_on_the_subject():
@@ -257,7 +260,8 @@ def test_a_take_is_reconstructed_whole_without_masks(tiny_dataset, tmp_path):
 
     run = tmp_path / "run"
     options = ["--holdout", "cam04", "--devices", "cpu", "--iterations", "40", "--set", "views_per_step=3",
-               "densify_start=15", "densify_every=10", "log_every=20", "eval_every=20", "scenery_iterations=60"]
+               "densify_start=15", "densify_every=10", "log_every=20", "eval_every=20", "scenery_iterations=60",
+               "learn_camera_colors=true"]
     assert cli.main(["train", str(data), "--out", str(run), "--full-scene", *options]) == 0
     scenery_log = [json.loads(line) for line in (run / "scenery" / "train_log.jsonl").read_text().splitlines()]
     assert scenery_log[-1]["psnr_holdout"] > scenery_log[0]["psnr_holdout"]  # the set, from a camera not used
@@ -267,6 +271,9 @@ def test_a_take_is_reconstructed_whole_without_masks(tiny_dataset, tmp_path):
     assert scene.num_scenery > 1000 and scene.num_gaussians > 500 and not scene.static
     summary = json.loads((run / "train_summary.json").read_text())
     assert summary["scenery"] == scene.num_scenery and summary["gaussians"] == scene.num_gaussians
+    # The colour gains of the cameras are learned on the set, and the take uses the same.
+    set_colors = load_checkpoint(run / "scenery" / "ckpt.pt")[1]["meta"]["camera_colors"]
+    assert set(set_colors) == {"cam01", "cam02", "cam03"} and ckpt["meta"]["camera_colors"] == set_colors
 
     # The whole image is covered, and the take adds the subject to what the set alone shows.
     ds = MultiViewDataset(data)

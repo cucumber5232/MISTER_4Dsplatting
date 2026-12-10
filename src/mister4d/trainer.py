@@ -752,14 +752,15 @@ def scenery_config(cfg: TrainConfig, cameras: list[str]) -> TrainConfig:
     steps that show its instant; in a static scene it is drawn at every step, so the same decay
     is many times stronger: floors and backdrops stay see-through and lose most of their
     Gaussians. What only concerns the take goes back to its default: two takes that differ in
-    that share one set.
+    that share one set. The colour gains of the cameras, when asked for, are learned here: the
+    set is still and every camera sees it, and the take then uses them as they are.
     """
     plain = TrainConfig()
     return dataclasses.replace(
         cfg, full_scene=False, static=True, static_frame=0, iterations=cfg.scenery_iterations,
         max_gaussians=cfg.scenery_max_gaussians, max_scale=cfg.scenery_max_scale,
         prune_scale=cfg.scenery_prune_scale, holdout=[c for c in cfg.holdout if c in cameras],
-        learn_time_offsets=False, learn_camera_colors=False, opacity_decay=cfg.scenery_opacity_decay,
+        learn_time_offsets=False, opacity_decay=cfg.scenery_opacity_decay,
         opacity_decay_stop=plain.opacity_decay_stop, opacity_decay_logit=plain.opacity_decay_logit,
         lambda_opacity_entropy=plain.lambda_opacity_entropy, lambda_ray_spread=plain.lambda_ray_spread,
         lambda_flat=plain.lambda_flat, init_flatten=plain.init_flatten, init_opacity=plain.init_opacity,
@@ -808,10 +809,15 @@ def train(data_dir: str | Path, out_dir: str | Path, cfg: TrainConfig, resume: b
     scenery, scenery_ckpt = None, None
     if cfg.full_scene and not static:
         scenery_ckpt = _train_scenery(data_dir, out_dir, cfg, resume)
-        scenery = scenery_of(load_checkpoint(scenery_ckpt)[0])
+        set_scene, set_ckpt = load_checkpoint(scenery_ckpt)
+        scenery = scenery_of(set_scene)
+        # One look for the set and for what moves on it: the gains the set was trained with.
+        set_colors = (set_ckpt["meta"].get("camera_colors") or None) if cfg.learn_camera_colors else None
         print(f"[train] take: what moves, on a scenery of {scenery[0]['means'].shape[0]} Gaussians", flush=True)
+    else:
+        set_colors = None
     if len(segments) == 1:
-        return _train_window(data_dir, out_dir, cfg, scenery=scenery,
+        return _train_window(data_dir, out_dir, cfg, scenery=scenery, fixed_colors=set_colors,
                              scenery_file="scenery/ckpt.pt" if scenery else None)[0]
 
     (out_dir / "ckpt.pt").unlink(missing_ok=True)  # of an earlier, shorter take
@@ -820,7 +826,7 @@ def train(data_dir: str | Path, out_dir: str | Path, cfg: TrainConfig, resume: b
         "config": {k: v for k, v in dataclasses.asdict(cfg).items() if k not in _NOT_IN_RESULT}}))
     print(f"[train] long take: {num_frames} frames in {len(segments)} segments", flush=True)
     t_start = time.time()
-    done, summaries, offsets, colors = [], [], None, None
+    done, summaries, offsets, colors = [], [], None, set_colors
     for i, (first, last) in enumerate(segments):
         seg = segment_dir(out_dir, i)
         window = (max(first - cfg.segment_overlap, 0), min(last + cfg.segment_overlap, num_frames))

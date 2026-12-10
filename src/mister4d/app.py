@@ -362,7 +362,8 @@ class Studio:
             sync = ["--sync", str(o["sync"]), "--start", str(int(o["skip_frames"] or 0))]
             return [
                 ("Controllo i video del pannello ed estraggo i fotogrammi",
-                 cli + ["ingest", self.videos["calib"], "--out", str(work / "calibrazione")] + sync),
+                 # A minute of clip is 1500 frames a camera: 300, evenly spaced, are plenty.
+                 cli + ["ingest", self.videos["calib"], "--out", str(work / "calibrazione"), "--at-most", "300"] + sync),
                 ("Controllo i video del set vuoto ed estraggo i fotogrammi",
                  cli + ["ingest", self.videos["empty"], "--out", str(work / "vuoto")]),
                 ("Controllo i video della ripresa ed estraggo i fotogrammi",

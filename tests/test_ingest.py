@@ -100,3 +100,14 @@ def test_clip_can_be_given_as_folder_or_wildcard(tmp_path):
     manifest = ingest_clip([tmp_path], tmp_path / "clip", manual_offsets="cam02=3,cam03=1",
                            log=lambda *_: None)
     assert sorted(manifest["cameras"]) == ["cam01", "cam02", "cam03"]
+
+
+def test_a_long_clip_can_be_thinned_to_a_number_of_frames(tmp_path):
+    _write_clip(tmp_path)
+    whole = ingest_clip([tmp_path], tmp_path / "whole", log=lambda *_: None)
+    thin = ingest_clip([tmp_path], tmp_path / "thin", at_most=5, log=lambda *_: None)
+    n = len(whole["frame_ids"])
+    assert n > 10 and 3 <= len(thin["frame_ids"]) <= 5
+    assert thin["step"] == -(-n // 5) and thin["frame_ids"][1] - thin["frame_ids"][0] == thin["step"]
+    assert len(list((tmp_path / "thin" / "frames" / "cam01").iterdir())) == len(thin["frame_ids"])
+    assert ingest_clip([tmp_path], tmp_path / "same", at_most=1000, log=lambda *_: None)["frame_ids"] == whole["frame_ids"]

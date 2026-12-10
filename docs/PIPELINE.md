@@ -53,6 +53,10 @@ conversione di mezzo pixel del punto principale avviene in un solo punto
   il frame viene riportato.
 - Un frame mancante lascia un buco nell'indice. L'istante viene escluso per
   tutte le camere e segnalato.
+- `--step N` tiene un frame ogni N. `--at-most N` allarga il passo finché ne
+  restano al massimo N, a intervalli regolari: un minuto di clip del pannello
+  sono 1500 frame per camera, molti più di quelli che servono. MISTER 4D
+  Studio ne tiene al massimo 300 per la clip di calibrazione.
 - Uscita: `frames/<cam>/<indice>.jpg` e `ingest.json` (checksum SHA-256 degli
   originali, scostamenti, frame mancanti, avvisi).
 
@@ -160,7 +164,10 @@ opzione il training impara per ogni camera un guadagno per rosso, verde e
 blu. I guadagni hanno media nulla tra le camere, quindi la scena prende
 l'aspetto medio. Vengono imparati dal primo passo, quando i colori di
 partenza sono ancora la media delle camere. In una ripresa a spezzoni vengono
-imparati sul primo e riusati negli altri. `eval` confronta ogni camera usata
+imparati sul primo e riusati negli altri. Con la scena intera vengono
+imparati sul set vuoto, che è fermo e visto da tutte le camere, e la ripresa
+li usa così come sono: set e soggetto hanno gli stessi colori. `eval`
+confronta ogni camera usata
 con la scena vista attraverso il suo guadagno. Con camere uguali e
 impostazioni bloccate va lasciata spenta.
 

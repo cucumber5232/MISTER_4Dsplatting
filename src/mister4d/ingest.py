@@ -111,10 +111,13 @@ def parse_manual_offsets(text: str, names: list[str]) -> dict[str, float]:
 
 def ingest_clip(video_paths: list[str | Path], out_dir: str | Path, sync: str = "none",
                 manual_offsets: str | None = None, start: int = 0, end: int | None = None,
-                step: int = 1, ext: str = "jpg", checksums: bool = True, log=print) -> dict:
+                step: int = 1, ext: str = "jpg", checksums: bool = True, log=print,
+                at_most: int | None = None) -> dict:
     """Probe, synchronise and extract. Writes ``frames/<cam>/<index>.<ext>`` and ``ingest.json``.
 
-    ``start``/``end``/``step`` select frames on the common timeline (after sync).
+    ``start``/``end``/``step`` select frames on the common timeline (after sync). ``at_most``
+    widens the step so that no more than that many frames are kept: a minute of calibration
+    clip holds far more views of the board than the calibration can use.
     """
     out_dir = Path(out_dir)
     video_paths = collect_videos(list(video_paths))
@@ -185,7 +188,11 @@ def ingest_clip(video_paths: list[str | Path], out_dir: str | Path, sync: str = 
         raise RuntimeError("after time alignment the videos do not overlap")
     lo = first + max(start, 0)
     hi = last if end is None else min(last, first + end)
-    wanted = [g for g in range(lo, hi + 1, max(step, 1))]
+    step = max(step, 1)
+    if at_most and (hi - lo) // step + 1 > at_most:
+        step = -(-(hi - lo + 1) // at_most)
+        log(f"[ingest] long clip: one frame every {step} is kept ({(hi - lo) // step + 1} of {hi - lo + 1})")
+    wanted = [g for g in range(lo, hi + 1, step)]
     present = {n: set(timelines[n].tolist()) for n in names}
     common = [g for g in wanted if all(g in present[n] for n in names)]
     dropped = len(wanted) - len(common)

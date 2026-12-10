@@ -44,7 +44,7 @@ def cmd_ingest(args):
 
     ingest_clip(args.videos, args.out, sync=args.sync, manual_offsets=args.offsets,
                 start=args.start, end=args.end, step=args.step, ext=args.ext,
-                checksums=not args.no_checksum)
+                checksums=not args.no_checksum, at_most=args.at_most)
 
 
 def cmd_calibrate(args):
@@ -198,6 +198,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--start", type=int, default=0, help="first frame to keep on the common timeline")
     p.add_argument("--end", type=int, default=None, help="last frame to keep on the common timeline")
     p.add_argument("--step", type=int, default=1, help="keep one frame every N")
+    p.add_argument("--at-most", type=int, default=None,
+                   help="keep at most this many frames, evenly spaced (for a long calibration clip)")
     p.add_argument("--ext", choices=["jpg", "png"], default="jpg")
     p.add_argument("--no-checksum", action="store_true", help="skip the SHA-256 of the source files")
     p.set_defaults(func=cmd_ingest)
