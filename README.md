@@ -374,6 +374,12 @@ muove, ombra compresa. Per provarlo senza camere:
 mister4d demo --out sessions/demo_intera --subject human --full-scene --run
 ```
 
+### Lati che nessuna camera vede
+
+Con poche camere 4DAnything può suggerire com'è la persona dai lati non
+ripresi (`mister4d prior`, `mister4d train --prior`). Installazione, uso e
+limiti in [docs/4DANYTHING.md](docs/4DANYTHING.md).
+
 ### Scene leggere
 
 Con una nuvola di partenza ogni tre frame le Gaussiane vivono tre frame e si

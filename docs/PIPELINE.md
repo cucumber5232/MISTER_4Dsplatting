@@ -625,6 +625,11 @@ Ancora da prendere, in ordine:
 La guida di Open4DGS segnala come problema aperto che i soggetti ricostruiti
 restano un po' trasparenti. È lo stesso difetto misurato qui.
 
+### 4DAnything
+
+Usato come suggeritore per i lati che nessuna camera vede, non come
+sostituto. Vedi [4DANYTHING.md](4DANYTHING.md).
+
 ### Da provare
 
 Il riposizionamento periodico delle Gaussiane poco opache (*FreeTimeGS*,

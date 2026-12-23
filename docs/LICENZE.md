@@ -78,6 +78,24 @@ standard di Python.
 |---|---|---|---|
 | `src/mister4d/assets/human.npz`, ricavato da [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 1.0 (dati di MakeHuman) | figura umana delle riprese sintetiche (`mister4d demo --subject human`) | Da MakeHuman vengono solo mesh di base, un target di forma, scheletro e pesi, tutti rilasciati CC0 (`LICENSE.md`, sezione C). Il programma MakeHuman è AGPL e non è usato né incluso. Vestiti, capelli e texture sono generati da `scripts/build_human_asset.py`. Dettagli in `src/mister4d/assets/HUMAN.md`. |
 
+### Programmi e modelli facoltativi (branch `4danything-prior`)
+
+Non sono dipendenze del pacchetto e non sono inclusi nel repository. Si
+installano a parte, solo se si usa il prior (vedi
+[4DANYTHING.md](4DANYTHING.md)). Licenze lette il 23/12/2026.
+
+| Componente | Licenza | Uso | Note |
+|---|---|---|---|
+| [4DAnything](https://github.com/nathalie000/4DAnything), codice | MIT | programma esterno, scambia file con il nostro | Nessun codice copiato. |
+| 4DAnything, pesi (`ncc2/4DAnything`) | SAM License (Meta) | come sopra | Derivano da SAM 3D Objects. |
+| [SAM 3D Objects](https://github.com/facebookresearch/sam-3d-objects), codice e pesi | SAM License (Meta) | richiesto da 4DAnything | Uso commerciale non escluso. Vieta usi militari, nucleari, spionaggio e armi. Chi ridistribuisce i materiali deve allegare la licenza. L'accesso ai pesi va chiesto su Hugging Face. Da far leggere a chi segue i contratti prima di una consegna. |
+| [SAM 2.1](https://github.com/facebookresearch/sam2), tramite `transformers` | Apache-2.0 (codice, pesi, libreria) | maschere (`mister4d masks --sam2`) | |
+| VGGT-Omega, codice e pesi | FAIR Noncommercial Research License | **non usato, non installato** | 4DAnything lo usa per la profondità. Qui la profondità viene dal visual hull delle camere calibrate. `installa.sh` lo toglie dai requisiti. |
+
+L'ambiente di 4DAnything installa molti altri pacchetti (pytorch3d, spconv,
+xformers, open3d, MoGe e altri). Le loro licenze non sono ancora state
+controllate una per una.
+
 ## 3. Che cosa è stato escluso
 
 Molti repository hanno un'etichetta MIT o Apache ma dipendono da codice Inria,
