@@ -142,7 +142,8 @@ def clip_frames(num_frames: int, segment_frames: int, overlap: int, at_most: int
 
 def export_clips(data_dir: str | Path, camera: str = "auto", exclude: list[str] | None = None,
                  max_frames: int = 32, segment_frames: int = SEGMENT_FRAMES, overlap: int = 2,
-                 long_side: int = 854, voxel: float = 0.015, min_views: int = 2, log=print) -> Path:
+                 long_side: int = 854, voxel: float = 0.015, min_views: int = 2, body_radius: float = 0.25,
+                 log=print) -> Path:
     """Scrive ``<data>/prior/clips/<n>/precompute``, cioe' quello che si aspetta infer.py di 4DAnything."""
     root = Path(data_dir)
     meta = read_meta(root)
@@ -189,7 +190,7 @@ def export_clips(data_dir: str | Path, camera: str = "auto", exclude: list[str] 
                 mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_AREA) > 127
                 if mask.sum() < 100:
                     raise RuntimeError(f"{camera}: no subject in the mask of frame {ids[fi]}")
-                depth = hull_depth(grid, grid.occupancy(masks, min_views), cam, mask)
+                depth = hull_depth(grid, grid.near_body(grid.occupancy(masks, min_views), body_radius), cam, mask)
                 if not np.isfinite(depth).any():
                     raise RuntimeError(f"empty visual hull at frame {ids[fi]}: check the masks")
                 done[fi] = image, mask, depth

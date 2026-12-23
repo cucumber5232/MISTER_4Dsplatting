@@ -55,6 +55,40 @@ def test_missing_legs_are_reported(tiny_dataset, tmp_path):
     assert not any("--min-views 2" in line for line in told)
 
 
+def test_legs_seen_from_the_front_only_stay_under_the_body():
+    """Gambe viste solo da camere allineate: il cuneo in profondita' va tagliato, il busto no."""
+    from mister4d.hull import _Grid
+
+    rig = Rig({}, {})
+    grid = _Grid(rig, [], np.zeros(3), np.array([2.0, 1.0, 2.0]), 0.05)
+    pinned = np.zeros(grid.shape, bool)
+    pinned[:, :, 20:] = True
+    grid.pinned = pinned.reshape(-1)
+    full = np.zeros(grid.shape, bool)
+    full[18:22, 8:12, 20:] = True
+    full[:, 8:12, :20] = True  # le gambe, aperte lungo x
+    cut = grid.near_body(full, 0.3)
+    assert (cut[:, :, 20:] == full[:, :, 20:]).all()
+    xs = grid.axes[0][np.nonzero(cut[:, :, :20])[0]]
+    assert xs.min() > 0.65 and xs.max() < 1.35
+    assert (grid.near_body(full, 0.0) == full).all()
+
+
+def test_cameras_on_one_line_do_not_fix_the_depth():
+    from mister4d.camera import Camera, look_at
+    from mister4d.hull import _Grid
+
+    def cam(name, degrees):
+        a = np.radians(degrees)
+        R, t = look_at([3 * np.cos(a), 3 * np.sin(a), 1.0], [0, 0, 1.0])
+        return Camera(name, 100, 100, [[80, 0, 50], [0, 80, 50], [0, 0, 1]], R=R, t=t)
+
+    rig = Rig({"front": cam("front", 0), "low": cam("low", 5), "back": cam("back", 175), "side": cam("side", 60)})
+    lo, hi = np.array([-0.3, -0.3, 0.7]), np.array([0.3, 0.3, 1.3])
+    assert not _Grid(rig, ["front", "low", "back"], lo, hi, 0.1).pinned.any()
+    assert _Grid(rig, ["front", "low", "back", "side"], lo, hi, 0.1).pinned.all()
+
+
 def test_sam2_session_with_an_untrained_network():
     """Controlla solo che le chiamate a transformers siano giuste (rete non allenata, guardo le dimensioni)."""
     pytest.importorskip("torchvision")
