@@ -19,6 +19,8 @@ if not exist "%MISTER_VENV%\Scripts\python.exe" ( echo Non trovo Python in %MIST
 set "PYTHONPATH=%ROOT%src"
 set "PYTHONUNBUFFERED=1"
 set "PYTHONUTF8=1"
+rem altra distribuzione o altro utente: set "WSL_A4D=wsl -d Ubuntu-24.04 -u root"
+if "%WSL_A4D%"=="" set "WSL_A4D=wsl"
 set "OUT=%S%\4danything"
 set "NOME=intera"
 set "TAGLIO="
@@ -47,7 +49,7 @@ call :passo prepara   prepare "%S%\work\take01" --calibration "%S%\work\calibrat
 set "PY=%VSAM%\Scripts\python.exe"
 call :passo maschere  masks "%D%\data" --sam2 || exit /b 1
 set "PY=%MISTER_VENV%\Scripts\python.exe"
-call :passo geometria init "%D%\data" --exclude %HOLD% --min-views 2 || exit /b 1
+call :passo geometria init "%D%\data" --exclude %HOLD% --min-views 2 --body-radius 0.3 || exit /b 1
 call :passo senza     train "%D%\data" --out "%D%\senza_prior" %COMUNI% || exit /b 1
 call :passo senza_eval eval "%D%\senza_prior" || exit /b 1
 call :passo senza_video render "%D%\senza_prior" --out "%D%\senza_prior\orbita.mp4" || exit /b 1
@@ -61,8 +63,8 @@ set "PY=%MISTER_VENV%\Scripts\python.exe"
 if not exist "%FATTI%\clip" ( echo Prima va fatta la fase 1. & exit /b 1 )
 if not exist "%FATTI%\modello" (
   echo [%time%] 4DAnything ...
-  for /f "usebackq delims=" %%P in (`wsl wslpath -a "%ROOT:\=/%scripts/4danything/esegui.sh"`) do set "SH=%%P"
-  for /f "usebackq delims=" %%P in (`wsl wslpath -a "%D:\=/%/data"`) do set "LDATA=%%P"
+  for /f "usebackq delims=" %%P in (`%WSL_A4D% wslpath -a "%ROOT:\=/%scripts/4danything/esegui.sh"`) do set "SH=%%P"
+  for /f "usebackq delims=" %%P in (`%WSL_A4D% wslpath -a "%D:\=/%/data"`) do set "LDATA=%%P"
   call :modello || exit /b 1
 )
 call :passo importa   prior import "%D%\data" || exit /b 1
@@ -76,7 +78,7 @@ echo Confronto: senza_prior\eval\summary.md e con_prior\eval\summary.md in %D%
 exit /b 0
 
 :modello
-wsl bash "%SH%" "%LDATA%"
+%WSL_A4D% bash "%SH%" "%LDATA%"
 if not "%errorlevel%"=="0" ( echo ERRORE in 4DAnything, vedi sopra & exit /b 1 )
 echo ok> "%FATTI%\modello"
 exit /b 0

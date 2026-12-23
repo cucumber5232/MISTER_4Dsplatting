@@ -45,6 +45,12 @@ Trovate studiando `ripresa01`. Valgono anche senza 4DAnything.
   meno una. Con ALTA, DX, SX e TERRA sono 3, ma le gambe le vedono solo ALTA e
   TERRA. Al fotogramma 200 i punti di partenza coprivano il 50% della sagoma
   di TERRA. Con `--min-views 2` si arriva al 99,9%. Ora `init` avvisa quando succede.
+- **Gambe a cuneo.** Con `--min-views 2` le gambe ci sono, ma le camere che le
+  vedono sono allineate e la profondità resta incerta: veniva fuori una gonna
+  lunga più di due metri. `--body-radius 0.3` tiene, dove la profondità è
+  incerta, solo quello che sta vicino all'asse del corpo. Serve anche a
+  4DAnything: con la profondità sbagliata ricostruiva la persona inclinata, e
+  l'errore prima dell'allineamento era di 10–11 cm invece di 2,5–3,4.
 - **Maschere.** Il confronto con il set vuoto prendeva anche la porta e
   l'operatore. `masks --sam2` segue solo la persona. La trova da solo: è
   l'unica cosa cambiata nello stesso punto dello spazio per tutte le camere.
@@ -93,7 +99,7 @@ mister4d masks data/take01 --sam2
 ```
 
 ```bash
-mister4d init data/take01 --exclude cam_BACK --min-views 2
+mister4d init data/take01 --exclude cam_BACK --min-views 2 --body-radius 0.3
 ```
 
 ```bash
@@ -117,11 +123,16 @@ schiena vera ripresa da BACK vale più di quella immaginata.
 
 ## Che cosa è verificato e che cosa no
 
-**4DAnything non è ancora stato eseguito**, né sulla persona sintetica né su
-`ripresa01`: richiede Linux, GPU e pesi ad accesso controllato. È verificato tutto quello che
-gli sta intorno, con un suo **sostituto** (`tests/fake4danything.py`) che scrive
-gli stessi file partendo dalla superficie vera della persona sintetica, con
-scala sbagliata del 7%, 12 cm di errore in profondità e 8 mm di rumore.
+4DAnything è stato eseguito su `ripresa01` (120 fotogrammi, partendo da TERRA,
+due RTX 6000 Ada): circa 7 minuti per due clip da 32 fotogrammi. Dopo
+l'allineamento la persona combacia con le sagome delle 4 camere di training
+entro 1,6 cm, IoU media 0,84–0,87. I capelli visti da dietro vengono biondi:
+quel lato è inventato. La misura del training con il prior è in corso.
+
+Prima della prova vera il percorso è stato misurato con un **sostituto** di
+4DAnything (`tests/fake4danything.py`), che scrive gli stessi file partendo
+dalla superficie vera della persona sintetica, con scala sbagliata del 7%,
+12 cm di errore in profondità e 8 mm di rumore.
 
 Prova su CPU: disposizione simile a `ripresa01` (4 camere davanti in 74°),
 192×144, 8 frame, 900 passi. Due camere mai usate nel training. Valori nel
@@ -138,9 +149,10 @@ sono un limite superiore**, non una previsione. Il numero che conta sarà quello
 di `cam_BACK` su `ripresa01`.
 
 Verificati sulle riprese vere (`ripresa01`, 120 fotogrammi): la calibrazione,
-la copertura delle gambe, la ricerca automatica della persona e le maschere di
-SAM 2, buone in tutte e 5 le camere. `ripresa.bat` è provato fino al training
-senza prior. Ancora da provare: `installa.sh`, `esegui.sh` e la fase 2.
+le maschere di SAM 2, buone in tutte e 5 le camere, `installa.sh`,
+`esegui.sh`, `ripresa.bat` fino all'importazione del prior. Il training senza
+prior, visto da BACK, fa 9,8 dB e IoU 0,58 nel riquadro della persona: è
+partito prima della correzione delle gambe (vedi sopra, `--body-radius`).
 
 ## Limiti
 
