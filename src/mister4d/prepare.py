@@ -75,8 +75,10 @@ def prepare_dataset(take_dir: str | Path, calibration: str | Path, out_dir: str 
 
     out_cams = {}
     params = [cv2.IMWRITE_JPEG_QUALITY, 97] if ext == "jpg" else []
+    # se una camera e' in HD e le altre in 4K le porto tutte alla stessa misura
+    widest = max(rig.cameras[c].width for c in cams)
     for cam in cams:
-        rect = Rectifier(rig.cameras[cam], downscale, rig.undistorted)
+        rect = Rectifier(rig.cameras[cam], downscale * rig.cameras[cam].width / widest, rig.undistorted)
         out_cams[cam] = rect.camera
         files = _frame_files(take_dir / "frames" / cam)
         (out / "images" / cam).mkdir(parents=True, exist_ok=True)
