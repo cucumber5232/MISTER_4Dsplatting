@@ -72,6 +72,15 @@ def cmd_prepare(args):
 
 
 def cmd_masks(args):
+    if args.sam2:
+        from .segment import sam2_masks
+
+        points = {}
+        for item in args.point or []:
+            cam, _, xy = item.partition("=")
+            points.setdefault(cam, []).append(tuple(float(v) for v in xy.split(",")))
+        sam2_masks(args.data, points=points, model=args.sam2_model)
+        return
     from .masks import compute_masks
 
     compute_masks(args.data, threshold=args.threshold, suppress_shadows=not args.keep_shadows)
@@ -229,6 +238,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("data", help="dataset folder")
     p.add_argument("--threshold", type=float, default=24.0, help="difference from the clean plate (0-255)")
     p.add_argument("--keep-shadows", action="store_true", help="do not try to remove cast shadows")
+    p.add_argument("--sam2", action="store_true",
+                   help="follow the subject with SAM 2.1 instead of comparing with the empty set: for sets "
+                        "where the light, a door or other people changed (needs: pip install transformers)")
+    p.add_argument("--point", nargs="*", metavar="CAM=X,Y",
+                   help="with --sam2: a pixel on the subject in the middle frame (default: found by itself)")
+    p.add_argument("--sam2-model", default="facebook/sam2.1-hiera-large")
     p.set_defaults(func=cmd_masks)
 
     p = sub.add_parser("init", help="initial points from the visual hull of the masks, frame by frame")
