@@ -88,7 +88,7 @@ def cmd_init(args):
         estimate_plates(args.data)
         change_masks(args.data)
     visual_hull(args.data, voxel=args.voxel, frame_step=args.frame_step, exclude=args.exclude,
-                total_points=args.points, center=args.center, size=args.size,
+                total_points=args.points, center=args.center, size=args.size, min_views=args.min_views,
                 masks="change" if args.full_scene else "masks")
     if args.full_scene:
         prepare_scenery(args.data, exclude=args.exclude, points=args.scenery_points)
@@ -236,6 +236,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--voxel", type=float, default=0.015, help="voxel size in metres")
     p.add_argument("--frame-step", type=int, default=1, help="initialize one frame every N")
     p.add_argument("--exclude", nargs="*", default=[], help="cameras to ignore (the held-out ones)")
+    p.add_argument("--min-views", type=int, default=None,
+                   help="cameras that must see a point for it to count (default: all but one; 2 when some "
+                        "cameras frame only a part of the subject)")
     p.add_argument("--points", type=int, default=600000, help="total number of initial points")
     p.add_argument("--center", type=float, nargs=3, help="centre of the capture volume (m)")
     p.add_argument("--size", type=float, nargs=3, help="size of the capture volume (m)")

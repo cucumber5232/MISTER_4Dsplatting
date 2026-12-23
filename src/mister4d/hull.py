@@ -48,6 +48,17 @@ class _Grid:
             inside[idx] += masks[cam][v, u] > 127
         return ((inside == self.seen) & (self.seen >= min_views)).reshape(self.shape)
 
+    def covered(self, occupied: np.ndarray, cam: str, focal: float, distance: float, mask: np.ndarray) -> float:
+        """Quanta parte della sagoma e' coperta da qualche voxel occupato."""
+        idx, v, u = self.lookup[cam]
+        inside = occupied.reshape(-1)[idx]
+        drawn = np.zeros(mask.shape, np.uint8)
+        drawn[v[inside], u[inside]] = 1
+        k = 2 * int(np.ceil(self.voxel * focal / max(distance, 0.1))) + 1  # i voxel sono solo puntini, li allargo
+        drawn = cv2.dilate(drawn, np.ones((k, k), np.uint8)) > 0
+        subject = mask > 127
+        return float((drawn & subject).sum()) / max(int(subject.sum()), 1)
+
     def centers(self, occupied: np.ndarray) -> np.ndarray:
         ix, iy, iz = np.nonzero(occupied)
         return np.stack([self.axes[0][ix], self.axes[1][iy], self.axes[2][iz]], axis=-1)
@@ -118,9 +129,16 @@ def visual_hull(data_dir: str | Path, voxel: float = 0.015, frame_step: int = 1,
     rng = np.random.default_rng(seed)
     all_xyz, all_rgb, all_frames = [], [], []
     box_lo, box_hi = np.full(3, np.inf), np.full(3, -np.inf)
-    empty = []
+    empty, missed = [], {}
     for fi in frames:
-        occupied = fine.occupancy(_load_masks(root, cams, ids[fi], masks), min_views)
+        silhouettes = _load_masks(root, cams, ids[fi], masks)
+        occupied = fine.occupancy(silhouettes, min_views)
+        if fi in probes and occupied.any():
+            for cam in cams:
+                c = rig.cameras[cam]
+                far = float(np.linalg.norm(c.center - (lo + hi) / 2))
+                missed.setdefault(cam, []).append(
+                    1.0 - fine.covered(occupied, cam, float(c.K[0, 0]), far, silhouettes[cam]))
         if not occupied.any():
             empty.append(ids[fi])
             continue
@@ -151,6 +169,12 @@ def visual_hull(data_dir: str | Path, voxel: float = 0.015, frame_step: int = 1,
     if empty:
         log(f"[init] WARNING: empty hull in {len(empty)} frame(s) (first: {empty[:5]}): "
             "check the masks of those frames")
+    missed = {cam: float(np.median(v)) for cam, v in missed.items()}
+    if missed and max(missed.values()) > 0.15:
+        log("[init] WARNING: part of the subject has no starting points: missing "
+            + ", ".join(f"{v:.0%} of what {cam} sees" for cam, v in missed.items() if v > 0.15)
+            + f". A point must be seen by {min_views} cameras: if some of them frame only a part of the "
+              "subject (no legs, say), lower it with --min-views 2; otherwise check the masks")
     xyz, rgb, frame_idx = np.concatenate(all_xyz), np.concatenate(all_rgb), np.concatenate(all_frames)
     out = root / "init_points.ply"
     write_points_ply(out, xyz, rgb, frame_idx)
