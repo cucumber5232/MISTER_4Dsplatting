@@ -34,7 +34,7 @@ import yaml
 from .camera import describe_coverage, silhouette_coverage
 from .dataset import MultiViewDataset, read_meta, read_points_ply
 from .losses import needle_penalty, psnr, scale_regularizer, ssim
-from .model import (DynamicScene, estimate_velocities, init_gaussian_params, keyframe_points, load_checkpoint,
+from .model import (DynamicScene, SceneView, estimate_velocities, init_gaussian_params, keyframe_points, load_checkpoint,
                     render_scene, save_checkpoint, scenery_of)
 from .rasterizer import resolve_backend
 from .run import MANIFEST, SEGMENT_FRAMES, plan_segments, segment_dir, write_manifest
@@ -92,6 +92,13 @@ class TrainConfig:
     min_scale_pixels: float = 0.5  # no Gaussian thinner than this many pixels of the training images (0 = off)
     surface_start: float = 0.3  # the three terms above act from this share of the iterations
     random_background: bool = True
+
+    # --- prior (docs/4DANYTHING.md) ------------------------------------------
+    prior: bool = False  # usa le viste di 4DAnything per i lati che nessuna camera vede
+    lambda_prior: float = 0.3  # peso rispetto alle riprese, all'inizio
+    prior_final: float = 0.3  # quanto ne resta alla fine
+    lambda_prior_mask: float = 0.1  # alpha contro la sagoma del prior
+    prior_every: int = 2  # una vista per GPU ogni N passi
 
     # --- optimisation -------------------------------------------------------
     lr_means: float = 1.6e-4  # multiplied by the rig radius
@@ -294,9 +301,11 @@ def _merge_info(results: list[tuple[dict, torch.Tensor | None]], total: int, dev
 def _initial_points(ds: MultiViewDataset, cfg: TrainConfig, static_frame: int | None, window: tuple[int, int]):
     """Positions, colours and frame index of the starting points of ``window``, plus their frame spacing."""
     ply = ds.root / "init_points.ply"
+    step = int(ds.meta.get("init_frame_step", 1))
+    if cfg.prior and (ds.root / "prior" / "init_points.ply").exists():
+        ply, step = ds.root / "prior" / "init_points.ply", 1  # superficie del prior, schiena compresa
     if ply.exists():
         xyz, rgb, frames = read_points_ply(ply)
-        step = int(ds.meta.get("init_frame_step", 1))
         if static_frame is not None:  # keep the points of the closest initialized frame
             nearest = frames[np.argmin(np.abs(frames - static_frame))]
             keep = frames == nearest
@@ -472,6 +481,16 @@ def _train_window(data_dir: str | Path, out_dir: str | Path, cfg: TrainConfig,
             return {}
         return {c: float(v) for c, v in zip(train_cams, (offsets.detach() * offset_free).cpu())}
 
+    prior = None
+    if cfg.prior and not static:
+        from .prior import PriorViews
+
+        prior = PriorViews(data_dir, train_cams, window, ds.frame_ids, cfg.seed)
+        print(f"[train] prior: {len(prior)} frames from {len(prior.cameras)} points of view, made from "
+              f"{prior.source}", flush=True)
+        if not len(prior):
+            prior = None
+
     # An empty set comes with what may stand between its cameras (scenery.prepare_scenery):
     # anything else the training puts there is removed as it goes.
     guard = None
@@ -616,6 +635,35 @@ def _train_window(data_dir: str | Path, out_dir: str | Path, cfg: TrainConfig,
             loss = loss + cfg.lambda_ray_spread * apart.sum() / (alpha.detach().sum() + 1.0) / 0.05 ** 2
         return loss, l1.detach(), infos
 
+    def run_prior(slot: int, pick, active_sh: int, weight: float):
+        """Una vista del prior su una GPU: pesa solo dove nessuna camera di training vede la persona."""
+        frame_index, name = pick
+        dev = devices[slot]
+        rgb_p, alpha_p, trust, viewmat, K = prior.tensors(frame_index, name, dev)
+        shown = prior.cameras[name]
+        view = scene.view(dev)
+        if view.scenery is not None:  # il prior contiene solo la persona, tolgo il set
+            view = SceneView(view.params, view.sh_degree, view.static)
+        source = cam_index[prior.source]
+        when = frame_index
+        if offsets is not None:  # uso lo stesso istante della camera da cui viene il prior
+            when = frame_index + (offsets * offset_free).detach().to(dev)[source]
+        rgb, alpha, *_ = render_scene(view, when, viewmat, K, shown.width, shown.height, backend=backends[slot],
+                                      antialiased=cfg.antialiased, active_sh_degree=active_sh)
+        if color_gain is not None:  # e i suoi colori
+            rgb = rgb * color_gain.detach().to(dev)[source].exp()
+        bg = torch.rand(3, device=dev)
+        pred, target = rgb + (1.0 - alpha) * bg, rgb_p * alpha_p + (1.0 - alpha_p) * bg
+        if not masked:  # qui ci sono anche le ombre, che il prior non conosce
+            trust = trust * alpha_p
+        mixed = target + trust * (pred - target)  # dove la fiducia e' bassa non passa gradiente
+        loss = (1.0 - cfg.lambda_dssim) * (mixed - target).abs().mean() + cfg.lambda_dssim * (1.0 - ssim(mixed, target))
+        loss = weight * loss
+        if masked:
+            loss = loss + weight / max(cfg.lambda_prior, 1e-9) * cfg.lambda_prior_mask * (
+                trust * (alpha - alpha_p)).abs().mean()
+        return loss
+
     try:
         for step in range(iterations):
             active_sh = min(cfg.sh_degree, step // max(cfg.sh_interval, 1))
@@ -626,6 +674,15 @@ def _train_window(data_dir: str | Path, out_dir: str | Path, cfg: TrainConfig,
             else:
                 results = list(workers.map(lambda s: run_job(s, jobs[s], active_sh, shaping), range(len(devices))))
             loss = sum(r[0].to(master) for r in results) / len(results)
+            if prior is not None and cfg.lambda_prior > 0 and step % max(cfg.prior_every, 1) == 0:
+                weight = cfg.lambda_prior * (1.0 + (cfg.prior_final - 1.0) * step / max(iterations - 1, 1))
+                picks = [prior.sample() for _ in devices]
+                if workers is None:
+                    advice = [run_prior(0, picks[0], active_sh, weight)]
+                else:
+                    advice = list(workers.map(lambda s: run_prior(s, picks[s], active_sh, weight),
+                                              range(len(devices))))
+                loss = loss + sum(a.to(master) for a in advice) / len(advice)
             l1 = float(np.mean([r[1].item() for r in results]))
 
             loss.backward()
@@ -742,6 +799,9 @@ def _fingerprint(data_dir: Path) -> str:
     for name in ("meta.json", "calibration.json", "init_points.ply", "masks_preview.jpg"):
         f = data_dir / name
         parts.append(f"{name}:{f.stat().st_size}:{f.stat().st_mtime_ns}" if f.exists() else f"{name}:-")
+    prior = data_dir / "prior" / "prior.json"
+    if prior.exists():
+        parts.append(f"prior:{prior.stat().st_size}:{prior.stat().st_mtime_ns}")
     return hashlib.sha1("|".join(parts).encode()).hexdigest()
 
 
@@ -757,7 +817,7 @@ def scenery_config(cfg: TrainConfig, cameras: list[str]) -> TrainConfig:
     """
     plain = TrainConfig()
     return dataclasses.replace(
-        cfg, full_scene=False, static=True, static_frame=0, iterations=cfg.scenery_iterations,
+        cfg, full_scene=False, prior=False, static=True, static_frame=0, iterations=cfg.scenery_iterations,
         max_gaussians=cfg.scenery_max_gaussians, max_scale=cfg.scenery_max_scale,
         prune_scale=cfg.scenery_prune_scale, holdout=[c for c in cfg.holdout if c in cameras],
         learn_time_offsets=False, opacity_decay=cfg.scenery_opacity_decay,

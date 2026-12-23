@@ -103,6 +103,16 @@ def cmd_init(args):
         prepare_scenery(args.data, exclude=args.exclude, points=args.scenery_points)
 
 
+def cmd_prior(args):
+    from .prior import export_clips, import_clips
+
+    if args.action == "export":
+        export_clips(args.data, camera=args.camera, exclude=args.exclude, max_frames=args.max_frames,
+                     min_views=args.min_views)
+    else:
+        import_clips(args.data, height=args.height, min_iou=args.min_iou)
+
+
 def cmd_train(args):
     from .trainer import load_config, train
 
@@ -115,6 +125,8 @@ def cmd_train(args):
         overrides.append(f"devices={args.devices}")
     if args.full_scene:
         overrides.append("full_scene=true")
+    if args.prior:
+        overrides.append("prior=true")
     train(args.data, args.out, load_config(args.config, overrides), resume=not args.fresh)
 
 
@@ -263,6 +275,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scenery-points", type=int, default=400000, help="with --full-scene: starting points of the set")
     p.set_defaults(func=cmd_init)
 
+    p = sub.add_parser("prior", help="a complete subject from 4DAnything, for the sides no camera sees "
+                                     "(docs/4DANYTHING.md)")
+    p.add_argument("action", choices=["export", "import"],
+                   help="export = write the clips 4DAnything reads; import = bring its result into the rig")
+    p.add_argument("data", help="dataset folder, after 'masks' and 'init'")
+    p.add_argument("--camera", default="auto", help="export: the camera to start from (default: the one that "
+                                                    "sees the whole subject best)")
+    p.add_argument("--exclude", nargs="*", default=[], help="export: cameras to ignore (the held-out ones)")
+    p.add_argument("--max-frames", type=int, default=32,
+                   help="export: pictures per clip; 32 need 24 GB of GPU memory, 50 need 48 GB")
+    p.add_argument("--min-views", type=int, default=2, help="export: cameras that must see a point of the hull")
+    p.add_argument("--height", type=int, default=720, help="import: height of the pictures of the prior")
+    p.add_argument("--min-iou", type=float, default=0.6,
+                   help="import: frames that match the silhouettes less than this are not used")
+    p.set_defaults(func=cmd_prior)
+
     p = sub.add_parser("train", help="optimize the dynamic Gaussian scene (uses every GPU by default)")
     p.add_argument("data", help="dataset folder")
     p.add_argument("--out", required=True, help="run folder")
@@ -273,6 +301,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--set", nargs="*", metavar="KEY=VALUE", help="override any config option")
     p.add_argument("--fresh", action="store_true",
                    help="train every segment of a long take again, even those already there")
+    p.add_argument("--prior", action="store_true",
+                   help="use the prior made with 'mister4d prior' where no camera sees the subject")
     p.add_argument("--full-scene", action="store_true",
                    help="reconstruct the set too: first the empty set, then the take on top of it "
                         "(needs 'init --full-scene')")

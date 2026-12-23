@@ -51,6 +51,14 @@ learn_time_offsets: false
 # or white balance): also learn, per camera, a gain for red, green and blue.
 learn_camera_colors: false
 
+# Prior di 4DAnything per i lati che nessuna camera vede (docs/4DANYTHING.md).
+# Come passare --prior a 'mister4d train'.
+prior: false
+lambda_prior: 0.3         # peso rispetto alle riprese, all'inizio
+prior_final: 0.3          # quanto ne resta alla fine
+lambda_prior_mask: 0.1
+prior_every: 2            # una vista per GPU ogni N passi
+
 # The whole scene, set included, without masks (needs 'mister4d init --full-scene').
 # The empty set is reconstructed first, as a static scene, then the take on top of it.
 full_scene: false
