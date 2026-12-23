@@ -98,7 +98,7 @@ def cmd_init(args):
         change_masks(args.data)
     visual_hull(args.data, voxel=args.voxel, frame_step=args.frame_step, exclude=args.exclude,
                 total_points=args.points, center=args.center, size=args.size, min_views=args.min_views,
-                body_radius=args.body_radius,
+                body_radius=args.body_radius, sure_angle=args.sure_angle,
                 masks="change" if args.full_scene else "masks")
     if args.full_scene:
         prepare_scenery(args.data, exclude=args.exclude, points=args.scenery_points)
@@ -109,7 +109,8 @@ def cmd_prior(args):
 
     if args.action == "export":
         export_clips(args.data, camera=args.camera, exclude=args.exclude, max_frames=args.max_frames,
-                     min_views=args.min_views, body_radius=args.body_radius)
+                     min_views=args.min_views, body_radius=args.body_radius,
+                     sure_angle=args.sure_angle)
     else:
         import_clips(args.data, height=args.height, min_iou=args.min_iou)
 
@@ -270,6 +271,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--body-radius", type=float, default=0.0,
                    help="where only cameras on one line see the subject (its legs, say) keep what is within this many "
                         "metres of its axis: 0.3 for a standing person, 0 = off")
+    p.add_argument("--sure-angle", type=float, default=25.0,
+                   help="with --body-radius: degrees between two cameras, seen from above, for the depth to be certain; "
+                        "70 when the cameras stand in front and behind and only some see the legs")
     p.add_argument("--points", type=int, default=600000, help="total number of initial points")
     p.add_argument("--center", type=float, nargs=3, help="centre of the capture volume (m)")
     p.add_argument("--size", type=float, nargs=3, help="size of the capture volume (m)")
@@ -292,6 +296,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-views", type=int, default=2, help="export: cameras that must see a point of the hull")
     p.add_argument("--body-radius", type=float, default=0.25,
                    help="export: see 'init --body-radius'; 0 = off")
+    p.add_argument("--sure-angle", type=float, default=25.0,
+                   help="with --body-radius: degrees between two cameras, seen from above, for the depth to be certain; "
+                        "70 when the cameras stand in front and behind and only some see the legs")
     p.add_argument("--height", type=int, default=720, help="import: height of the pictures of the prior")
     p.add_argument("--min-iou", type=float, default=0.6,
                    help="import: frames that match the silhouettes less than this are not used")

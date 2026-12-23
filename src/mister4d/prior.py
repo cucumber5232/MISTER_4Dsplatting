@@ -142,7 +142,7 @@ def clip_frames(num_frames: int, segment_frames: int, overlap: int, at_most: int
 
 def export_clips(data_dir: str | Path, camera: str = "auto", exclude: list[str] | None = None,
                  max_frames: int = 32, segment_frames: int = SEGMENT_FRAMES, overlap: int = 2,
-                 long_side: int = 854, voxel: float = 0.015, min_views: int = 2, body_radius: float = 0.25,
+                 long_side: int = 854, voxel: float = 0.015, min_views: int = 2, body_radius: float = 0.25, sure_angle: float = 25.0,
                  log=print) -> Path:
     """Scrive ``<data>/prior/clips/<n>/precompute``, cioe' quello che si aspetta infer.py di 4DAnything."""
     root = Path(data_dir)
@@ -170,7 +170,7 @@ def export_clips(data_dir: str | Path, camera: str = "auto", exclude: list[str] 
     scale = min(1.0, long_side / max(turned.width, turned.height))
     w, h = (max(2, 2 * round(n * scale / 2)) for n in (turned.width, turned.height))
     cam = _resized(turned, w, h)
-    grid = _Grid(rig, cams, np.array(meta["bbox_min"]), np.array(meta["bbox_max"]), voxel)
+    grid = _Grid(rig, cams, np.array(meta["bbox_min"]), np.array(meta["bbox_max"]), voxel, sure_angle)
 
     clips = clip_frames(len(ids), segment_frames, overlap, max_frames)
     ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)

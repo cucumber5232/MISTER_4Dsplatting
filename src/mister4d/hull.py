@@ -25,7 +25,8 @@ from .run import SEGMENT_FRAMES
 class _Grid:
     """A voxel grid with the pixel of every voxel in every camera precomputed."""
 
-    def __init__(self, rig: Rig, cams: list[str], lo: np.ndarray, hi: np.ndarray, voxel: float):
+    def __init__(self, rig: Rig, cams: list[str], lo: np.ndarray, hi: np.ndarray, voxel: float,
+                 sure_angle: float = 25.0):
         self.voxel = voxel
         self.axes = [np.arange(lo[i] + voxel / 2, hi[i], voxel) for i in range(3)]
         self.shape = tuple(len(a) for a in self.axes)
@@ -44,10 +45,10 @@ class _Grid:
         # Contare le camere non basta: ALTA, TERRA e BACK sono tre ma stanno sulla stessa linea.
         self.pinned = np.zeros(len(grid), dtype=bool)
         middle = (np.asarray(lo) + np.asarray(hi)) / 2
-        side = {c: np.arctan2(*(rig.cameras[c].center - middle)[[1, 0]]) for c in cams}
+        self.side = side = {c: np.arctan2(*(rig.cameras[c].center - middle)[[1, 0]]) for c in cams}
         for i, a in enumerate(cams):
             for b in cams[i + 1:]:
-                if abs(np.sin(side[a] - side[b])) >= np.sin(np.radians(25.0)):
+                if abs(np.sin(side[a] - side[b])) >= np.sin(np.radians(sure_angle)):
                     both = np.zeros(len(grid), dtype=np.uint8)
                     both[self.lookup[a][0]] += 1
                     both[self.lookup[b][0]] += 1
@@ -65,14 +66,21 @@ class _Grid:
 
         Le gambe le vedono solo camere allineate (davanti, o davanti e dietro): in profondita'
         l'intersezione resta aperta e viene fuori un cuneo. Dove invece la profondita' e' certa
-        prendo l'asse del corpo, e il resto lo tengo solo entro ``radius`` metri da li'.
+        prendo l'asse del corpo, e il resto lo tengo solo entro ``radius`` metri da li',
+        misurati lungo la direzione in cui guardano quelle camere (di lato tagliano gia' le sagome).
         """
         sure = occupied & self.pinned.reshape(self.shape)
         if radius <= 0 or sure.sum() < 50:
             return occupied
         ix, iy, _ = np.nonzero(sure)
         x, y = np.median(self.axes[0][ix]), np.median(self.axes[1][iy])
-        column = np.hypot(self.axes[0][:, None] - x, self.axes[1][None, :] - y) <= radius
+        unsure = (occupied & ~self.pinned.reshape(self.shape)).reshape(-1)
+        weight = {c: int(unsure[idx].sum()) for c, (idx, _, _) in self.lookup.items()}
+        # davanti e dietro sono la stessa direzione: medio gli angoli raddoppiati
+        double = sum(n * np.exp(2j * self.side[c]) for c, n in weight.items())
+        way = np.angle(double) / 2 if abs(double) > 0 else 0.0
+        far = (self.axes[0][:, None] - x) * np.cos(way) + (self.axes[1][None, :] - y) * np.sin(way)
+        column = np.abs(far) <= radius
         return sure | (occupied & column[:, :, None])
 
     def covered(self, occupied: np.ndarray, cam: str, focal: float, distance: float, mask: np.ndarray) -> float:
@@ -104,7 +112,7 @@ def visual_hull(data_dir: str | Path, voxel: float = 0.015, frame_step: int = 1,
                 exclude: list[str] | None = None, min_views: int | None = None,
                 total_points: int = 600_000, max_points_per_frame: int = 15_000,
                 center=None, size=None, seed: int = 0, log=print, masks: str = "masks",
-                body_radius: float = 0.0) -> Path:
+                body_radius: float = 0.0, sure_angle: float = 25.0) -> Path:
     """Write ``init_points.ply``: surface points of the visual hull of every ``frame_step``-th frame.
 
     ``masks`` is the folder of the silhouettes: ``masks`` (the subject) or ``change``
@@ -126,7 +134,8 @@ def visual_hull(data_dir: str | Path, voxel: float = 0.015, frame_step: int = 1,
     frames = list(range(0, len(ids), max(frame_step, 1)))
 
     # Pass 1, coarse, whole capture volume: where is the subject during the take?
-    coarse = _Grid(rig, cams, center - size / 2, center + size / 2, max(voxel * 2.5, float(size.max()) / 120))
+    coarse = _Grid(rig, cams, center - size / 2, center + size / 2, max(voxel * 2.5, float(size.max()) / 120),
+                   sure_angle)
     lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
     probes = sorted({frames[i] for i in np.linspace(0, len(frames) - 1, min(len(frames), 12)).round().astype(int)})
     for fi in probes:
@@ -149,7 +158,7 @@ def visual_hull(data_dir: str | Path, voxel: float = 0.015, frame_step: int = 1,
     lo, hi = np.maximum(lo - margin, edge[0]), np.minimum(hi + margin, edge[1])
 
     # Pass 2, fine, only around the subject, every selected frame.
-    fine = _Grid(rig, cams, lo, hi, voxel)
+    fine = _Grid(rig, cams, lo, hi, voxel, sure_angle)
     # The budget is for one segment of the training (see run.py): a long take gets as many
     # starting points per frame as a short one.
     per_segment = max(1, SEGMENT_FRAMES // max(frame_step, 1))
