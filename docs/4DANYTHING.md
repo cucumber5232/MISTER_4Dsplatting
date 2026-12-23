@@ -127,7 +127,22 @@ schiena vera ripresa da BACK vale più di quella immaginata.
 due RTX 6000 Ada): circa 7 minuti per due clip da 32 fotogrammi. Dopo
 l'allineamento la persona combacia con le sagome delle 4 camere di training
 entro 1,6 cm, IoU media 0,84–0,87. I capelli visti da dietro vengono biondi:
-quel lato è inventato. La misura del training con il prior è in corso.
+quel lato è inventato.
+
+Risultato visto da `cam_BACK`, che non è mai entrata nel training (4 camere,
+120 fotogrammi, valori nel riquadro della persona):
+
+| | Senza prior | Con prior |
+|---|---|---|
+| PSNR persona | 9,8 dB | 14,2 dB |
+| IoU della sagoma | 0,58 | 0,90 |
+| sfarfallio | 9,2 | 6,8 |
+| camere di training, PSNR persona | 35,1 dB | 35,2 dB |
+
+Attenzione: il training senza prior è partito prima di `--body-radius`, quindi
+una parte del miglioramento (la gonna intorno alle gambe che sparisce) viene da
+lì e non da 4DAnything. Per separare i due effetti va rifatto il training senza
+prior. I 14,2 dB pagano soprattutto i capelli biondi e i colori della schiena.
 
 Prima della prova vera il percorso è stato misurato con un **sostituto** di
 4DAnything (`tests/fake4danything.py`), che scrive gli stessi file partendo
@@ -145,14 +160,12 @@ riquadro del soggetto.
 | media delle 4 di training | 32,1 dB / 0,99 | 32,5 dB / 0,99 |
 
 Il sostituto conosce la schiena vera, 4DAnything la inventa: **questi numeri
-sono un limite superiore**, non una previsione. Il numero che conta sarà quello
-di `cam_BACK` su `ripresa01`.
+sono un limite superiore**, non una previsione. Il numero che conta è quello di
+`cam_BACK` su `ripresa01`, nella tabella sopra.
 
 Verificati sulle riprese vere (`ripresa01`, 120 fotogrammi): la calibrazione,
 le maschere di SAM 2, buone in tutte e 5 le camere, `installa.sh`,
-`esegui.sh`, `ripresa.bat` fino all'importazione del prior. Il training senza
-prior, visto da BACK, fa 9,8 dB e IoU 0,58 nel riquadro della persona: è
-partito prima della correzione delle gambe (vedi sopra, `--body-radius`).
+`esegui.sh` e `ripresa.bat` nelle due fasi, fino a video e player.
 
 ## Limiti
 
