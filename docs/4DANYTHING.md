@@ -51,6 +51,12 @@ Trovate studiando `ripresa01`. Valgono anche senza 4DAnything.
   incerta, solo quello che sta vicino all'asse del corpo. Serve anche a
   4DAnything: con la profondità sbagliata ricostruiva la persona inclinata, e
   l'errore prima dell'allineamento era di 10–11 cm invece di 2,5–3,4.
+- **Camere davanti e dietro.** Con `ripresa02` (front, phone e insta vedono le
+  gambe, ma da davanti e da dietro) i 25° di `--body-radius` non bastavano: le
+  tre camere risultavano abbastanza diverse e di profilo restava una sporgenza
+  di 40 cm. `--sure-angle 70` alza la soglia. Ora il limite vale lungo la
+  direzione in cui guardano le camere, di lato ci pensano già le sagome:
+  `--body-radius 0.22 --sure-angle 70`, sia in `init` sia in `prior export`.
 - **Maschere.** Il confronto con il set vuoto prendeva anche la porta e
   l'operatore. `masks --sam2` segue solo la persona. La trova da solo: è
   l'unica cosa cambiata nello stesso punto dello spazio per tutte le camere.
