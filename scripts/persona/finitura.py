@@ -735,6 +735,18 @@ def finisci(z):
     )
     t2 = t2 + (torch.tensor([0.03, -0.15]) - t2) * blu[:, None]
     w = w + blu
+    # il polsino prende il verde del telo: se e' piu' verde della maglia torna della sua tinta
+    ps = (
+        torch.tensor([x.startswith(("polso", "avambraccio")) for x in n])[v].float()
+        * una
+        * ((c[1] - 0.03 - t2[:, 1]) / 0.06).clamp(0, 1)
+        * ((c[0] + 0.06 - t2[:, 0]) / 0.04).clamp(0, 1)
+        * ((l - 0.045) / 0.03).clamp(0, 1)
+        * ((0.38 - l) / 0.06).clamp(0, 1)
+    )
+    t2 = t2 + (c - t2) * (0.92 * ps[:, None])
+    w = w + ps
+    print("polsini", int((ps > 0.3).sum()))
     r, u = torch.exp(t2[:, 0]), torch.exp(t2[:, 1])
     y = (l + 0.03) / (0.299 * r + 0.587 + 0.114 * u)
     n2 = torch.stack([y * r, y, y * u], -1) - 0.03
