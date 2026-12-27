@@ -1,0 +1,16 @@
+# Impostazioni del video di una persona (scripts/persona).
+# I percorsi di questo computer vanno in persona.locale.yaml, che non finisce nel repo.
+scheda: 0
+processi: 8
+passi_primo_giro: 20000
+passi: 36000
+gaussiane: 2000000
+pezzi_viste: 2
+
+# script che genera le viste mancanti, facoltativo: se e' vuoto si usano solo le riprese
+comando_viste: ""
+wsl: Ubuntu-24.04
+
+# python con sam2 e python con mediapipe e rtmlib, vuoti = quello del progetto
+python_sam2: ""
+python_rilevatori: ""

@@ -90,6 +90,8 @@ installano a parte, solo se si usa il prior (vedi
 | 4DAnything, pesi (`ncc2/4DAnything`) | SAM License (Meta) | come sopra | Derivano da SAM 3D Objects. |
 | [SAM 3D Objects](https://github.com/facebookresearch/sam-3d-objects), codice e pesi | SAM License (Meta) | richiesto da 4DAnything | Uso commerciale non escluso. Vieta usi militari, nucleari, spionaggio e armi. Chi ridistribuisce i materiali deve allegare la licenza. L'accesso ai pesi va chiesto su Hugging Face. Da far leggere a chi segue i contratti prima di una consegna. |
 | [SAM 2.1](https://github.com/facebookresearch/sam2), tramite `transformers` | Apache-2.0 (codice, pesi, libreria) | maschere (`mister4d masks --sam2`) | |
+| [rtmlib](https://github.com/Tau-J/rtmlib) | Apache-2.0 | scheletro (`scripts/persona`) | Pesi scaricati a parte, licenza da controllare. |
+| [MediaPipe](https://github.com/google-ai-edge/mediapipe) | Apache-2.0 | viso e mani (`scripts/persona`) | |
 | VGGT-Omega, codice e pesi | FAIR Noncommercial Research License | **non usato, non installato** | 4DAnything lo usa per la profondità. Qui la profondità viene dal visual hull delle camere calibrate. `installa.sh` lo toglie dai requisiti. |
 
 L'ambiente di 4DAnything installa molti altri pacchetti (pytorch3d, spconv,

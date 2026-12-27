@@ -380,6 +380,21 @@ Con poche camere 4DAnything può suggerire com'è la persona dai lati non
 ripresi (`mister4d prior`, `mister4d train --prior`). Installazione, uso e
 limiti in [docs/4DANYTHING.md](docs/4DANYTHING.md).
 
+### Video di una persona
+
+`scripts\persona\VIDEO_PERSONA.bat <cartella>` parte dai video delle 5 camere e
+arriva a video, audio e PLY. Nella cartella servono:
+
+- `clip`: un video per camera (`front`, `dx`, `sx`, `phone`, `insta`)
+- `empty`: la stanza vuota
+- `taratura`: il pannello, che alla fine va appoggiato a terra
+
+Se le camere non si sono mosse bastano i 5 video. Se si ferma, rilanciandolo
+riparte da dove era arrivato. Le opzioni sono in `configs/persona.yaml`, i
+percorsi del computer in `configs/persona.locale.yaml`. Per scheletro, viso e
+mani serve un ambiente Python a parte con `mediapipe==0.10.21`, `rtmlib`,
+`onnxruntime` e `numpy<2`.
+
 ### Scene leggere
 
 Con una nuvola di partenza ogni tre frame le Gaussiane vivono tre frame e si
@@ -631,8 +646,9 @@ src/mister4d/     pacchetto Python, un modulo per passo
   app.py          MISTER 4D Studio: server locale che guida i passi
   studio/         pagina di MISTER 4D Studio
   viewer/         player WebGL2 e colori (theme.css)
-configs/          opzioni di training
+configs/          opzioni di training e del video di una persona
 scripts/          installazione (Windows e Linux), avvio di Studio (Linux), strumenti di misura
+  persona/        dai video delle 5 camere al video 4D di una persona
 tests/            test automatici
 docs/             come funziona, licenze, pipeline, sessione di ripresa
 ```

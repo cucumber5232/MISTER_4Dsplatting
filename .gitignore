@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 .venv-sam2/
 .pytest_cache/
+configs/persona.locale.yaml
 build/
 dist/
 
