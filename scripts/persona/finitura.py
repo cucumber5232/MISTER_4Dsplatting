@@ -756,6 +756,7 @@ def finisci(z):
         strappi(z, n, v)
         z = ritocco(z)
         orlo_maglia(z, n, v)
+        collo(z, n, v, una)
         return z
     riempi(z, n, v)
     v = ricuci(z, n, v)
@@ -779,6 +780,151 @@ def lampi(z, n, v):
     P["rgb"][i] *= s
     P["amp"][i] *= s.reshape(-1, *[1] * (P["amp"].dim() - 1))
     print("lampi sulla testa", int((s < 0.95).sum()), "su", len(i))
+
+
+def collo(z, n, v, una):
+    """Il fianco del collo nelle riprese e' in ombra e prende il verde della camicia: la tinta la prendo dalle viste generate, dove si capisce cosa e' pelle."""
+    import json
+    from scipy.spatial import cKDTree
+
+    V = O / "viste/prior"
+    if not (V / "prior.json").exists():
+        return
+    J = json.loads((V / "prior.json").read_text())
+    P = z["P"]
+    o = torch.sigmoid(P["opacities"])
+    m = P["means"]
+    nc = torch.tensor([x == "collo" for x in n])
+    ts = torch.tensor([x == "testa" for x in n])
+    dc = torch.cat([torch.cdist(x, z["nodi"][nc]).min(1).values for x in m.split(50000)])
+    zona = (dc < 0.13) & (o > 0.02) & (m[:, 2] < z["nodi"][ts][:, 2].mean() + 0.02)
+    viso = (
+        torch.cat(
+            [
+                torch.cdist(
+                    x, torch.tensor(np.load(PUNTI / "viso3d.npz")["S"][z["extra"]["k0"]], dtype=torch.float32)
+                )
+                .min(1)
+                .values
+                for x in m.split(20000)
+            ]
+        )
+        < 0.006
+    )
+    viso &= (o > 0.3) & ((P["rgb"] * LU).sum(-1) > 0.15)
+    i = torch.nonzero(zona | viso)[:, 0]
+    op = torch.nonzero(o > 0.25)[:, 0].numpy()
+    ii = i.numpy()
+    C = Q.Corpo(
+        z["nodi"].numpy(),
+        z["pos"].numpy(),
+        z["quat"].numpy(),
+        z["vicini"].numpy(),
+        z["raggi"].numpy(),
+        z["basi"],
+    )
+    som, pes = np.zeros((len(i), 3)), np.zeros(len(i))
+    da, a = z["extra"]["usa"]
+    fr = [k for k in map(int, J["frames"]) if da <= k <= a]
+    fr = fr[:: max(len(fr) // 12, 1)]
+    with torch.no_grad():
+        p = C.pesi(m)
+        for k in fr:
+            Y = C.stato(P, float(k), p)[0]["means"].numpy()
+            for nome, q in J["views"].items():
+                im = cv2.imread(str(V / f"views/{nome}/{k:06d}.png"), -1) if nome[0] == "g" else None
+                if im is None:
+                    continue
+                cam = tuple(np.array(q[x]) for x in "KRt")
+                h, w = im.shape[:2]
+                r = 4
+                Z = np.full((h // r + 1, w // r + 1), 99.0, np.float32)
+                u, d = prj(cam, Y[op])
+                u = np.floor(u + 0.5).astype(int)
+                s = (u[:, 0] >= 0) & (u[:, 1] >= 0) & (u[:, 0] < w) & (u[:, 1] < h)
+                np.minimum.at(Z, (u[s, 1] // r, u[s, 0] // r), d[s])
+                u, d = prj(cam, Y[ii])
+                u = np.floor(u + 0.5).astype(int)
+                s = np.nonzero((u[:, 0] >= 0) & (u[:, 1] >= 0) & (u[:, 0] < w) & (u[:, 1] < h))[0]
+                s = s[(d[s] < Z[u[s, 1] // r, u[s, 0] // r] + 0.012) & (im[u[s, 1], u[s, 0], 3] > 240)]
+                som[s] += im[u[s, 1], u[s, 0], 2::-1] / 255.0
+                pes[s] += 1
+    visti = pes >= 6
+    tg = cromia(torch.from_numpy(som / np.maximum(pes, 1)[:, None]).float()).numpy()
+    lg = (som / np.maximum(pes, 1)[:, None]) @ LU.numpy()
+    t = cromia(P["rgb"]).numpy()[ii]
+    vi = viso.numpy()[ii] & visti
+    zo = zona.numpy()[ii]
+    mag = zo & visti & (m[ii, 2].numpy() < float(z["nodi"][nc][:, 2].min()) - 0.03) & (lg > 0.06)
+    if vi.sum() < 200 or mag.sum() < 200:
+        print("collo: poche viste, lo lascio")
+        return
+    sul_viso = viso.numpy()[ii]
+    vi &= lg > np.quantile(lg[vi], 0.55)
+    vi &= tg[:, 0] > np.median(tg[vi, 0]) - 0.1
+    lb = (P["rgb"] * LU).sum(-1).numpy()[ii]
+    oo = o.numpy()[ii]
+    buoni = vi & (oo > 0.5) & (lb > 0.22)  # solo pelle, niente barba
+    if buoni.sum() < 100:
+        print("collo: viso poco leggibile, lo lascio")
+        return
+    rif = np.array(
+        [np.quantile(t[buoni, 0], 0.7), np.median(t[buoni & (t[:, 0] >= np.quantile(t[buoni, 0], 0.6)), 1])]
+    )
+    rif = np.clip(rif, [0.23, -0.32], [0.26, -0.28])
+    pv, pm = np.median(tg[vi], 0), np.median(tg[mag], 0)
+    sulla_testa = ts[v].numpy()[ii]
+    meta = pm[0] + np.where(sulla_testa, 0.12, 0.42) * (pv[0] - pm[0])
+    stoffa = np.median(t[mag & (oo > 0.5)], 0)
+    e = zo & visti & (lg > 0.05)
+    T = cKDTree(m[ii[e]].numpy())
+    b = np.nonzero(zo)[0]
+    j = T.query(m[ii[b]].numpy(), k=40, workers=-1)[1]
+    quota = np.mean(tg[e][j][:, :, 0] > meta[b][:, None], 1)
+    luce = np.median(lg[e][j], 1)
+    x = t[b]
+    testa = sulla_testa[b]
+    pelle = (
+        np.clip((quota - 0.4) / 0.3, 0, 1)
+        * np.clip((luce - np.where(testa, 0.15, 0.08)) / 0.06, 0, 1)
+        * np.clip((lb[b] - 0.06) / 0.07, 0, 1)
+        * ~sul_viso[b]
+    )
+    tela = (
+        np.clip((0.30 - quota) / 0.15, 0, 1)
+        * ~testa
+        * una  # a piu' colori la maglia non si tocca
+        * (luce > 0.07)
+        * (luce < 0.32)
+        * np.clip((lb[b] - 0.03) / 0.03, 0, 1)
+        * np.clip((np.linalg.norm(x - stoffa, axis=1) - 0.10) / 0.08, 0, 1)
+        * (lb[b] < 0.4)
+    )
+    mira = np.stack([np.maximum(x[:, 0], rif[0] * 0.95), np.maximum(x[:, 1], rif[1])], 1)
+    nuovo = torch.from_numpy(
+        x + (mira - x) * (pelle * 0.9)[:, None] + (stoffa - x) * (tela * 0.9)[:, None]
+    ).float()
+    f = pelle + tela > 0
+    k = torch.from_numpy(ii[b[f]])
+    nuovo = nuovo[torch.from_numpy(f)]
+    l = (P["rgb"][k] * LU).sum(-1)
+    r_, u_ = torch.exp(nuovo[:, 0]), torch.exp(nuovo[:, 1])
+    y = (l + 0.03) / (0.299 * r_ + 0.587 + 0.114 * u_)
+    P["rgb"][k] = (torch.stack([y * r_, y, y * u_], -1) - 0.03).clamp_min(0)
+    print(
+        "collo: viso",
+        rif.round(3),
+        "collo prima",
+        np.median(x[pelle > 0.5], 0).round(3),
+        "maglia",
+        stoffa.round(3),
+        "pelle",
+        int((pelle > 0.3).sum()),
+        "stoffa",
+        int((tela > 0.3).sum()),
+        "su",
+        len(b),
+    )
 
 
 def orlo_maglia(z, n, v):
