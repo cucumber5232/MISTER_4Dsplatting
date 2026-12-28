@@ -769,6 +769,7 @@ def finisci(z):
         z = ritocco(z)
         orlo_maglia(z, n, v)
         collo(z, n, v, una)
+        scarpe(z, n, v)
         return z
     riempi(z, n, v)
     v = ricuci(z, n, v)
@@ -937,6 +938,106 @@ def collo(z, n, v, una):
         "su",
         len(b),
     )
+
+
+def scarpe(z, n, v):
+    """Di lato e dietro le scarpe generate escono a chiazze: se davanti sono di un colore solo, quel colore vale tutto intorno."""
+    from scipy.spatial import cKDTree
+
+    P = z["P"]
+    m = P["means"].numpy()
+    o = torch.sigmoid(P["opacities"]).numpy()
+    g = np.array(n)[v.numpy()]
+    k0 = z["extra"]["k0"]
+    pie = (np.char.startswith(g, "piede") | np.char.startswith(g, "gamba")) & (o > 0.02)
+    suolo = np.quantile(m[pie & (o > 0.3), 2], 0.003)
+    i = np.nonzero(pie & (m[:, 2] < suolo + 0.12))[0]
+    op = i[o[i] > 0.25]
+    X = m[i]
+    h = X[:, 2] - suolo
+    if len(op) < 500:
+        return
+    A = X[o[i] > 0.25]
+    Y = A[cKDTree(A).query(X, k=30, workers=-1)[1]]
+    Y = Y - Y.mean(1, keepdims=True)
+    no = np.linalg.eigh(np.einsum("nki,nkj->nij", Y, Y))[1][:, :, 0]
+    vede = np.zeros(len(i))
+    for c, (K, R, t) in matrici(DATI / "calibration.json").items():
+        if c not in DAVANTI:
+            continue
+        M = cv2.imread(str(DATI / f"masks/{c}/{fotogramma(c, k0):06d}.png"), 0)
+        r = 5
+        Z = np.full((M.shape[0] // r + 1, M.shape[1] // r + 1), 99.0)
+        u, d = prj((K, R, t), m[op])
+        u = np.floor(u + 0.5).astype(int)
+        s = (u[:, 0] >= 0) & (u[:, 1] >= 0) & (u[:, 0] < M.shape[1]) & (u[:, 1] < M.shape[0])
+        np.minimum.at(Z, (u[s, 1] // r, u[s, 0] // r), d[s])
+        u, d = prj((K, R, t), X)
+        u = np.floor(u + 0.5).astype(int)
+        s = np.nonzero((u[:, 0] >= 0) & (u[:, 1] >= 0) & (u[:, 0] < M.shape[1]) & (u[:, 1] < M.shape[0]))[0]
+        s = s[d[s] < Z[u[s, 1] // r, u[s, 0] // r] + 0.012]
+        w = -R.T @ t - X[s]
+        w /= np.linalg.norm(w, axis=1, keepdims=True)
+        vede[s] = np.maximum(vede[s], np.abs((no[s] * w).sum(1)))
+    # la tinta giusta la danno i pixel della camera davanti attorno alle punte dei piedi
+    K, R, t = matrici(DATI / "calibration.json")["front"]
+    T = z["extra"]["tinta"]["front"].numpy().astype(float)
+    S3 = np.load(PUNTI / "scheletro3d.npz")["X"]
+    da, a = z["extra"]["usa"]
+    px = []
+    for k in np.linspace(da, a, 14).astype(int):
+        f = fotogramma("front", k)
+        I = cv2.imread(str(DATI / f"images/front/{f:06d}.jpg"))
+        M = cv2.imread(str(DATI / f"masks/front/{f:06d}.png"), 0)
+        u, d = prj((K, R, t), S3[k][[17, 18, 20, 21]])
+        D = np.zeros(M.shape, np.uint8)
+        for q, e in zip(u, d):
+            cv2.circle(D, (int(q[0]), int(q[1])), int(0.05 * K[0, 0] / e), 1, -1)
+        px.append(I[(D > 0) & (cv2.erode(M, np.ones((7, 7), np.uint8)) > 200)][:, ::-1] / 255.0)
+    px = np.concatenate(px)
+    px = px[np.random.default_rng(0).permutation(len(px))[:4000]]
+    if len(px) < 1000:
+        print("scarpe poco viste, le lascio")
+        return
+    B = np.clip((px - (T[3] if len(T) > 3 else 0)) @ np.linalg.inv(T[:3]), 0, 1)
+    tb = cromia(torch.from_numpy(B).float()).numpy()
+    lb = B @ LU.numpy()
+    vic = np.linalg.norm(tb[:, None] - tb[None], axis=2) < 0.25
+    uguali = vic[vic.sum(1).argmax()]
+    c = np.median(tb[uguali], 0)
+    lr = np.median(lb[uguali])
+    print("scarpe: tinta", c.round(3), "luce", round(float(lr), 3), "quota", round(float(uguali.mean()), 2))
+    if uguali.mean() < 0.5 or lr < 0.12:
+        print("scarpe a piu' colori o scure, le lascio")
+        return
+    N = cKDTree(X).query(X, k=40, workers=-1)[1]
+    vede = vede[N].mean(1)
+    rgb = P["rgb"][torch.from_numpy(i)]
+    l = (rgb * LU).sum(-1).numpy()
+    t_ = cromia(rgb).numpy()
+    fuori = np.clip((np.linalg.norm(t_ - c, axis=1) - 0.18) / 0.2, 0, 1)
+    fuori = np.maximum(fuori, fuori[N].mean(1))
+    pe = o[i][N]
+    lm = (l[N] * pe).sum(1) / pe.sum(1)
+    w = (
+        np.maximum(np.clip((0.45 - vede) / 0.2, 0, 1), np.clip((0.042 - h) / 0.012, 0, 1))
+        * np.clip((0.085 - h) / 0.02, 0, 1)
+        * np.clip((lm - 0.035) / 0.03, 0, 1)
+        * fuori
+    )
+    nt = torch.from_numpy(t_ + (c - t_) * w[:, None]).float()
+    nl_ = (
+        torch.from_numpy(l * (1 + (np.clip(0.85 * lr / np.maximum(lm, 1e-3), 0.8, 3.0) - 1) * w**2))
+        .float()
+        .clamp(max=1.4 * float(lr) + 0.1)
+    )
+    r_, u_ = torch.exp(nt[:, 0]), torch.exp(nt[:, 1])
+    y = (nl_ + 0.03) / (0.299 * r_ + 0.587 + 0.114 * u_)
+    k = torch.from_numpy(w > 0)
+    ii = torch.from_numpy(i)[k]
+    P["rgb"][ii] = (torch.stack([y * r_, y, y * u_], -1) - 0.03).clamp_min(0)[k]
+    P["amp"][ii] *= torch.from_numpy(1 - 0.6 * w).float()[k].reshape(-1, *[1] * (P["amp"].dim() - 1))
+    print("scarpe: corretti", int((w > 0.3).sum()), "su", len(i))
 
 
 def orlo_maglia(z, n, v):
