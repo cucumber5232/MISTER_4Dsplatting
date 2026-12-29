@@ -768,6 +768,7 @@ def finisci(z):
         strappi(z, n, v)
         z = ritocco(z)
         orlo_maglia(z, n, v)
+        chiazze(z, n, v)
         collo(z, n, v, una)
         scarpe(z, n, v)
         return z
@@ -1038,6 +1039,66 @@ def scarpe(z, n, v):
     P["rgb"][ii] = (torch.stack([y * r_, y, y * u_], -1) - 0.03).clamp_min(0)[k]
     P["amp"][ii] *= torch.from_numpy(1 - 0.6 * w).float()[k].reshape(-1, *[1] * (P["amp"].dim() - 1))
     print("scarpe: corretti", int((w > 0.3).sum()), "su", len(i))
+
+
+def chiazze(z, n, v):
+    """In basso la maglia resta spesso coperta dalle mani e il chiaroscuro viene a chiazze: tolgo quelle larghe, le pieghe fini restano."""
+    from scipy.spatial import cKDTree
+
+    P = z["P"]
+    m = P["means"].numpy()
+    o = torch.sigmoid(P["opacities"]).numpy()
+    h = z["extra"]["anche"]
+    g = np.array(n)[v.numpy()]
+    l = (P["rgb"] * LU).sum(-1).numpy()
+    tr = np.isin(g, ("bacino", "vita", "petto")) | np.char.startswith(g, "coscia")
+    i = np.nonzero(tr & (o > 0.05) & (m[:, 2] > h - 0.14) & (m[:, 2] < h + 0.36))[0]
+    su, giu = np.median(l[i][m[i, 2] > h + 0.16]), np.median(l[i][m[i, 2] < h - 0.10])
+    if su < giu * 1.6:
+        print("chiazze: maglia e pantaloni troppo simili, lascio")
+        return
+    vic = cKDTree(m[i])
+    vm = np.median(l[i][vic.query(m[i], k=60, workers=-1)[1]], 1)
+    i, vm = i[vm > math.sqrt(su * giu) * 1.1], vm[vm > math.sqrt(su * giu) * 1.1]
+    w = o[i]
+    rg = np.random.default_rng(0)
+    rado = rg.permutation(len(i))[:40000]
+    Tr = cKDTree(m[i][rado])
+    j = Tr.query(m[i], k=12, workers=-1)[1]
+    stretto = np.exp((np.log(l[i][rado][j] + 0.01) * w[rado][j]).sum(1) / w[rado][j].sum(1))
+    j = Tr.query(m[i], k=700, workers=-1)[1]
+    largo = np.median(l[i][rado][j], 1)
+    r = np.log((stretto + 0.005) / (largo + 0.005))
+    j = Tr.query(m[i], k=12, workers=-1)[1]
+    r = r[rado][j].mean(1)
+    lim = np.clip(r, -0.10, 0.08)
+    zona = np.clip((h + 0.32 - m[i, 2]) / 0.08, 0, 1)
+    bot = (
+        (l[i] > 2.2 * largo)
+        & (o[i] > 0.3)
+        & (np.abs(cromia(P["rgb"][torch.from_numpy(i)]).numpy()[:, 0]) < 0.08)
+    )
+    zona *= (
+        np.clip((cKDTree(m[i][bot]).query(m[i], workers=-1)[0] - 0.008) / 0.004, 0, 1)
+        if bot.sum() > 20
+        else 1.0
+    )
+    f = torch.from_numpy(np.exp((lim - r) * 0.85 * zona)).float()[:, None]
+    k = torch.from_numpy(i)
+    P["rgb"][k] *= f
+    am = np.abs(P["amp"].numpy()[i]).reshape(len(i), -1).max(1)
+    md = np.median(am[rado][j], 1)
+    q = np.minimum(1, (2.5 * md + 0.02) / np.maximum(am, 1e-6))
+    q = 1 - (1 - q) * zona
+    P["amp"][k] *= torch.from_numpy(q).float().reshape(-1, *[1] * (P["amp"].dim() - 1))
+    print(
+        "chiazze: corretti",
+        int((np.abs(lim - r) * zona > 0.05).sum()),
+        "su",
+        len(i),
+        "scarto p95",
+        np.quantile(np.abs(r), 0.95).round(3),
+    )
 
 
 def orlo_maglia(z, n, v):
