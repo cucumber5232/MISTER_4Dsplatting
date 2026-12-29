@@ -29,6 +29,11 @@ def tela(x, s, interp=cv2.INTER_AREA):
     )  # il vuoto sta in alto: sotto il bordo della ripresa la persona continua
 
 
+def tinta(A):
+    A = cv2.GaussianBlur(A.astype(np.float32), (0, 0), 2)
+    return np.log((A + 8) / (A[..., 1:2] + 8))[..., [0, 2]]
+
+
 def lente(I, m, c, k):
     """Via lo sfondo che si vede attraverso gli occhiali, dove sporgono oltre il viso."""
     z = VISO
@@ -64,7 +69,19 @@ def lente(I, m, c, k):
     w = np.percentile(L[r], 88)
     if w < 60:
         return m
-    b = cv2.GaussianBlur(r.astype(np.float32), (0, 0), 1.5)
+    # la tempia e il naso chiari non sono sfondo: tolgo solo quello che ha la tinta della parete e non della pelle
+    y, x = np.nonzero(r | (v > 0))
+    q = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1))
+    T = tinta(I[q])
+    luce = (v[q] > 0) & (L[q] > 0.6 * w)
+    if luce.sum() <= 200:
+        return m
+    pelle = np.median(T[luce], 0)
+    dp = np.linalg.norm(T - pelle, axis=-1)
+    dm = np.linalg.norm(T - tinta(togli(FONDO[c])[q]), axis=-1)
+    muro = np.zeros(m.shape, np.float32)
+    muro[q] = np.clip((dp - dm) / 0.06 + 0.5, 0, 1)
+    b = cv2.GaussianBlur(r * muro, (0, 0), 1.5)
     s = np.clip((w * 0.86 - L) / (0.3 * w), 0, 1)
     return (m * (1 - b + b * s)).round().astype(np.uint8)
 
