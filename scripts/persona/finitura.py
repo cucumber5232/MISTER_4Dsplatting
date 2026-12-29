@@ -771,6 +771,7 @@ def finisci(z):
         chiazze(z, n, v)
         collo(z, n, v, una)
         scarpe(z, n, v)
+        mani(z, n, v)
         return z
     riempi(z, n, v)
     v = ricuci(z, n, v)
@@ -1099,6 +1100,52 @@ def chiazze(z, n, v):
         "scarto p95",
         np.quantile(np.abs(r), 0.95).round(3),
     )
+
+
+def mani(z, n, v):
+    """Sulle mani in movimento qualche punto prende il giallo della luce di lato o resta troppo chiaro: torna come la pelle attorno."""
+    from scipy.spatial import cKDTree
+
+    P = z["P"]
+    g = np.array(n)[v.numpy()]
+    dita = np.char.startswith(g, "mano") | np.char.startswith(g, "dito")
+    i = torch.from_numpy(np.nonzero(dita | np.char.startswith(g, "polso"))[0])
+    dita = torch.from_numpy(dita)[i]
+    o = torch.sigmoid(P["opacities"][i])
+    luce = torch.exp(P["amp"][i].max(1).values.clamp(-1.5, 1.5))  # quanto si schiarisce al massimo nel tempo
+    c = P["rgb"][i].clamp_min(0)
+
+    def rifai(t, l):
+        r, u = torch.exp(t[:, 0]), torch.exp(t[:, 1])
+        y = (l + 0.03) / (0.299 * r + 0.587 + 0.114 * u)
+        return (torch.stack([y * r, y, y * u], -1) - 0.03).clamp_min(0)
+
+    t, l = cromia(c), c @ LU
+    top = l * luce
+    s = dita & (o > 0.3) & (l > 0.12)
+    if s.sum() < 500:
+        print("mani: troppo pochi punti, lascio")
+        return
+    pelle = t[s].median(0).values
+    basso, chiara = t[s, 1].quantile(0.10), top[s].quantile(0.75)
+    verde = ((pelle[0] - 0.12 - t[:, 0]) / 0.10).clamp(0, 1) * (t[:, 1] < pelle[1] + 0.1)
+    giallo = ((basso - t[:, 1]) / 0.12).clamp(0, 1).maximum(verde) * ((top - 0.10) / 0.05).clamp(0, 1)
+    c2 = rifai(t + (pelle - t) * giallo[:, None] * 0.9, l)
+    c2 *= torch.exp(torch.log((chiara / top.clamp_min(1e-4)).clamp_max(1)) * giallo)[:, None]
+    c = torch.where(giallo[:, None] > 0, c2, c)
+    # confronto con i vicini, solo sulla pelle: orologio e polsini non contano
+    t, l = cromia(c), c @ LU
+    top = l * luce
+    m = P["means"][i].numpy()
+    f = np.nonzero(((o > 0.1) & (t[:, 1] < -0.2) & (l > 0.08)).numpy())[0]
+    j = f[cKDTree(m[f]).query(m, k=80, workers=-1)[1]]
+    vt = torch.from_numpy(np.median(t[:, 0].numpy()[j], 1))
+    vl = torch.from_numpy(np.median(top.numpy()[j], 1))
+    p = ((-0.12 - t[:, 1]) / 0.08).clamp(0, 1)
+    giu = torch.exp(torch.log((1.25 * vl / top.clamp_min(1e-4)).clamp_max(1)) * p)
+    su = (vt - 0.02 - t[:, 0]).clamp_min(0) * p * ((top - 0.10) / 0.05).clamp(0, 1)
+    P["rgb"][i] = rifai(torch.stack([t[:, 0] + su, t[:, 1]], -1), l) * giu[:, None]
+    print("mani: gialli", int((giallo > 0.3).sum()), "troppo chiari", int((giu < 0.9).sum()), "su", len(i))
 
 
 def orlo_maglia(z, n, v):
